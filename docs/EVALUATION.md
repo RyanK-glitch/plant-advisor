@@ -37,7 +37,7 @@ pip install -r requirements-eval.txt
 bash scripts/evaluation/evaluate_field_model.sh
 ```
 
-It needs the field datasets in `../plant-field-training/` (`dataset/`, `test_field/`, `train_images/`). It caches outputs for the lab and field val/test/train sets and two unknown-input sets, fits calibration and abstention on lab + field val, fits the kNN gate, runs the field test, and compares the stage 1 and stage 2 models. Results go to `reports/reliability_field_ft/` and `reports/model_comparison/`, and `models/reliability.json` / `ood_feature_bank.npy` are rewritten for the field model (the stage 1 versions are kept as `*_staples.*`).
+It needs the field datasets in `../plant-field-training/`, or the folder set in `FIELD_DATA_DIR` (`dataset/`, `test_field/`, `train_images/`). It caches outputs for the lab and field val/test/train sets and two unknown-input sets, fits calibration and abstention on lab + field val, fits the kNN gate, runs the field test, and compares the stage 1 and stage 2 models. Results go to `reports/reliability_field_ft/` and `reports/model_comparison/`, and `models/reliability.json` / `ood_feature_bank.npy` are rewritten for the field model (the stage 1 versions are kept as `*_staples.*`).
 
 ## 1. Cache model outputs (once per image set)
 

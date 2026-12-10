@@ -24,7 +24,7 @@ Approved as phone mock-ups M1–M5 first. Desktop is unchanged: every rule is in
 | Screen | On phones |
 |---|---|
 | Home | App bar (logo, name, LIVE, light / dark button) and a short intro with stat chips replace the hero. The green **Scan a leaf** card, with the cycling crop leaves, wraps the uploader and its large button, so it is on the first screen. Language and crop sit side by side under "Before you scan", location below; then the steps |
-| Photo chosen | Full-width photo; **Run Safe-RAG Analysis is pinned to the bottom of the screen** until a result appears |
+| Photo chosen | Photo shown as a small preview row; **Run Safe-RAG Analysis is pinned to the bottom of the screen** until a result appears |
 | Analysing | One card plus a checklist of the stages (photo and disease, rules, advice); the duplicate spinner line is hidden |
 | Result | Compact diagnosis with the ring beside it; in the safety card the **dose is highlighted** and the other facts are rows |
 | Advice | Small section labels, 0.92 rem text, a pill "read aloud" button, and Yes / No / Not sure as three large buttons |

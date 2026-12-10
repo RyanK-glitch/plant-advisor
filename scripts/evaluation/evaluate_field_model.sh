@@ -17,7 +17,7 @@ cd "$(dirname "$0")/../.."
 
 NEW="runs/classify/crop_model_runs/yolo11m_field_ft/weights/best.pt"
 OLD="runs/classify/crop_model_runs/yolo11m_staples_480_split70/weights/best.pt"
-FT="../plant-field-training"
+FT="${FIELD_DATA_DIR:-../plant-field-training}"
 C="reports/reliability_field_ft/cache"
 OUT="reports/reliability_field_ft"
 DEV=$(python -c "import torch; print('mps' if torch.backends.mps.is_available() else 'cpu')")
@@ -60,4 +60,3 @@ python scripts/evaluation/compare_models.py
 
 echo
 echo "Done. The app now uses the new model WITH the reliability checks switched on."
-"

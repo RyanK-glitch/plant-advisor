@@ -51,7 +51,7 @@ def audit_dataset():
     plt.figure(figsize=(14, 7))
     sns.set_theme(style="whitegrid")
     
-    ax = sns.barplot(
+    sns.barplot(
         data=df, 
         x="Class", 
         y="Count", 

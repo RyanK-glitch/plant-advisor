@@ -9,6 +9,12 @@ An AI-assisted crop disease advisor for Indian farmers. A farmer uploads a photo
 **Live app:** <https://plant-advisor.victoriousbeach-0c1589c9.southeastasia.azurecontainerapps.io>
 **Docker image:** [`ryankglitch/plant-advisor`](https://hub.docker.com/r/ryankglitch/plant-advisor) (linux/amd64 and linux/arm64)
 
+| Desktop | Phone |
+|---|---|
+| <img src="docs/ui/leafdoc-desktop.png" alt="LeafDoc home page on a desktop" width="560"> | <img src="docs/ui/leafdoc-phone.png" alt="LeafDoc home page on a phone" width="180"> |
+
+**To run it quickly:** follow [Installation](#installation), or use the published Docker image ([Running with Docker](#running-with-docker)). Either way you need a free Gemini API key.
+
 ---
 
 ## Contents
@@ -78,7 +84,7 @@ This project tests a **"Safe-RAG"** approach. The language model is never truste
 
 ## Features
 
-- 📷 **Leaf image diagnosis** with a visual confidence meter (high / moderate / low).
+- 📷 **Leaf image diagnosis** with a confidence ring (high / moderate / low).
 - 🛡️ **Regulatory safety card** showing status, chemical, dose, timing, PHI, re-entry period and a link to the official source.
 - 📚 **Transparent evidence**: the retrieved RAG passages can be expanded and inspected.
 - 🌐 **Multilingual reports** in English, Hindi, Tamil, Telugu, Kannada, Malayalam, Marathi, Bengali, Gujarati, Punjabi and Odia. Chemical names, doses, numbers and URLs are kept exactly as verified, so they still match the product label.
@@ -211,20 +217,24 @@ When the app does answer, it is right about 99 % of the time. The cost is that i
 
 ## Project structure
 
-Folders marked *(local only)* are listed in `.gitignore` and are not in the repository.
+Items marked *(local only)* are listed in `.gitignore` and are not in the repository.
 
 ```
 .
 ├── .devcontainer/
 │   └── devcontainer.json          # VS Code / Codespaces dev container
 ├── .streamlit/
-│   ├── config.toml                # Streamlit theme
+│   ├── config.toml                # Light and dark themes, static file serving
 │   └── secrets.toml               # GEMINI_API_KEY (local only)
 ├── assets/
-│   └── style.css                  # Custom styling for the interface
+│   ├── style.css                  # Custom styling, including the phone layout
+│   ├── dark-tokens.css            # Dark-mode colours
+│   └── motion.js                  # Theme handling, card tilt and the 3D leaf
 ├── chroma_db/                     # Persisted vector store, built from knowledge_base/
 ├── docs/
-│   └── EVALUATION.md              # How to reproduce every evaluation result, and the results
+│   ├── EVALUATION.md              # How to reproduce every evaluation result, and the results
+│   ├── UI_3D.md                   # Interface design notes
+│   └── ui/                        # Interface screenshots
 ├── data/                          # (local only)
 │   ├── raw/                       # Source datasets (PlantVillage, Jain 2026)
 │   ├── processed/                 # Final 14-class dataset
@@ -252,8 +262,8 @@ Folders marked *(local only)* are listed in `.gitignore` and are not in the repo
 │   ├── rag_eval/                  # Retrieval metrics
 │   ├── reliability/               # Stage 1 model: calibration, abstention, unknown input, PlantDoc test
 │   ├── reliability_field_ft/      # App's model: calibration, abstention, unknown input, field test
-│   └── tables/                    # Class counts, split manifest, dataset issues, feedback summary
-├── runs/classify/crop_model_runs/
+│   └── tables/                    # Split manifest and per-class counts, dataset issues, feedback summary
+├── runs/classify/crop_model_runs/ # (local only, except the stage 1 best.pt)
 │   ├── yolo11m_field_ft/
 │   │   └── weights/
 │   │       └── best.pt            # Stage 2 field model, loaded by the app (download: v7 release)
@@ -265,13 +275,14 @@ Folders marked *(local only)* are listed in `.gitignore` and are not in the repo
 │   │   ├── audit_dataset.py       # Class distribution chart
 │   │   ├── count_classes.py       # Images per class and split
 │   │   └── export_feedback.py     # Field accuracy and retraining photos from feedback
+│   ├── assets/
+│   │   └── build_leaf.py          # Builds the 3D leaf in Blender
 │   ├── data_prep/
-│   │   ├── check_images.py        # Find unreadable images
-│   │   ├── clean_dataset.py       # CleanVision quality checks
+│   │   ├── build_field_dataset.py # Stage 2: build the field-photo dataset
+│   │   ├── check_images.py        # CleanVision image-quality report (deletes nothing)
+│   │   ├── clean_dataset.py       # Same checks, then deletes duplicate and blurry images
 │   │   ├── filter_dataset.py      # Keep the four target crops
 │   │   ├── fix_dataset_classes.py # Merge and rename class folders
-│   │   ├── organize_dataset.py    # Copy raw datasets into data/processed
-│   │   ├── prune_dataset.py       # Optional: cap images per class
 │   │   └── split_dataset.py       # Remove duplicates, stratified 70/15/15 split
 │   ├── evaluation/
 │   │   ├── evaluate_model.py      # Test-set metrics and confusion matrix
@@ -283,7 +294,8 @@ Folders marked *(local only)* are listed in `.gitignore` and are not in the repo
 │   │   ├── ablation_abc.py, ablation_retrieval_stress.py, score_compliance.py, ablation_summary.py
 │   │   └── config/                # Class mapping, banned-pesticide list, manual corrections
 │   └── training/
-│       └── train.py               # Fine-tune YOLO11m on data/processed
+│       ├── train.py               # Stage 1: fine-tune YOLO11m on data/processed
+│       └── train_field.py         # Stage 2: fine-tune the stage 1 model on field photos
 ├── src/                           # Application modules
 │   ├── advisory_prompt.py         # Report prompt for Gemini (plus reduced prompts for the ablation)
 │   ├── feedback.py                # Stores "Was this correct?" answers (SQLite)
@@ -296,8 +308,10 @@ Folders marked *(local only)* are listed in `.gitignore` and are not in the repo
 │   ├── rule_engine.py             # Deterministic PPQS / CIBRC safety rules
 │   ├── ui_components.py           # HTML components (hero, cards, sidebar, footer)
 │   └── weather_risk.py            # Open-Meteo forecast, disease risk and spray window
+├── static/3d/                     # 3D leaf (leaf.glb), still image and Blender source
 ├── tests/
-│   └── test_safety_scenarios.py   # 29 safety behaviour tests
+│   ├── test_safety_scenarios.py   # 29 safety behaviour tests
+│   └── test_ui_assets.py          # 4 interface asset tests
 ├── .dockerignore
 ├── .env                           # GEMINI_API_KEY for Docker (local only)
 ├── .env.example                   # Template for .env
@@ -429,6 +443,7 @@ With a minimum of 0 replicas the app shuts down when idle, so the first visit af
 | Variable          | Purpose                                            | Default                                    |
 |-------------------|----------------------------------------------------|--------------------------------------------|
 | `GEMINI_API_KEY`  | Google Gemini key for report generation (required) | read from `.streamlit/secrets.toml`        |
+| `FIELD_DATA_DIR`  | Field photos for stage 2 training and evaluation   | `../plant-field-training`                  |
 | `YOLO_MODEL_PATH` | Path to the trained classifier                     | `runs/…/yolo11m_field_ft/weights/best.pt`  |
 | `FEEDBACK_DIR`    | Where the feedback database and photos are stored  | `data/feedback`                            |
 
@@ -471,22 +486,21 @@ The fallback order is defined by `GEMINI_MODELS` in `src/gemini_client.py`. The 
 
 ## Re-training and evaluation
 
-Run the steps in this order from the project folder. The raw datasets must first be placed in `data/raw/`.
+Run the steps in this order from the project folder.
+
+> **Back up `data/processed/` before step 1.** `filter_dataset.py` deletes that folder and rebuilds it from `data/raw/PlantVillage/` and `data/raw/IndianCrops/<crop>/<disease>/`, so both must be complete first. To retrain on the existing 14-class split, start at step 4.
 
 ```bash
-# 1. Build the dataset (filter_dataset.py clears data/processed first)
+# 1. Build the dataset (deletes data/processed first: see the warning above)
 python scripts/data_prep/filter_dataset.py
-python scripts/data_prep/organize_dataset.py
 python scripts/data_prep/fix_dataset_classes.py
 
-# 2. Check and clean image quality
+# 2. Check and clean image quality (validation folder; clean_dataset.py deletes images)
 python scripts/data_prep/check_images.py
 python scripts/data_prep/clean_dataset.py
 
 # 3. Remove duplicates and make the 70/15/15 train/val/test split
-python scripts/data_prep/split_dataset.py
-#    Optional: cap images per class into data/processed_pruned
-python scripts/data_prep/prune_dataset.py
+python scripts/data_prep/split_dataset.py --force
 
 # 4. Inspect the dataset
 python scripts/analysis/count_classes.py
@@ -503,7 +517,28 @@ python scripts/evaluation/visualize_dataset.py
 
 The evaluation and data-cleaning scripts also use `matplotlib`, `seaborn`, `scikit-learn` and `cleanvision`; install them with `pip install matplotlib seaborn scikit-learn cleanvision` if needed.
 
-Steps 1–6 produce the stage 1 lab model. Stage 2 (field fine-tuning) was run from a separate working folder, `../plant-field-training/`, which holds the field datasets, the dataset build script and `train_field.py`; it starts from the stage 1 `best.pt` and writes `yolo11m_field_ft/weights/best.pt`. Copy that file to `runs/classify/crop_model_runs/yolo11m_field_ft/weights/` in this project.
+Steps 1–6 produce the stage 1 lab model.
+
+### Stage 2: field fine-tuning
+
+Stage 2 fine-tunes the stage 1 model on field photos and produces the model the app uses. The photos (about 6 GB) are not in the repository: download the five field datasets listed under [Acknowledgements](#acknowledgements-and-data-sources) into `../plant-field-training/`, using the folder names in `SOURCES` at the top of `build_field_dataset.py`. To keep them elsewhere, set `FIELD_DATA_DIR`.
+
+```bash
+pip install -r requirements-eval.txt
+
+# 1. Build the field dataset: duplicate removal, splits, lab top-up, oversampling
+#    (hash and copy stop after 150 seconds; repeat each until it prints DONE)
+python scripts/data_prep/build_field_dataset.py inventory
+python scripts/data_prep/build_field_dataset.py hash
+python scripts/data_prep/build_field_dataset.py plan
+python scripts/data_prep/build_field_dataset.py copy
+python scripts/data_prep/build_field_dataset.py report
+
+# 2. Fine-tune the stage 1 model
+python scripts/training/train_field.py
+```
+
+The new model is saved to `../plant-field-training/runs/yolo11m_field_ft/weights/best.pt`. To use it in the app, copy it to `runs/classify/crop_model_runs/yolo11m_field_ft/weights/best.pt`, then re-run the evaluation below so the reliability checks are re-fitted to it.
 
 ### Reliability and system evaluation
 
@@ -512,7 +547,7 @@ Calibration, abstention, unknown-input detection, the field test, RAG retrieval 
 ```bash
 pip install -r requirements-eval.txt
 bash scripts/evaluation/evaluate_field_model.sh   # writes models/reliability.json, reports/reliability_field_ft/, reports/model_comparison/
-python -m pytest tests -q
+python -m pytest tests -q                         # 33 tests
 ```
 
 The app switches on the reliability checks automatically when `models/reliability.json` exists and was calibrated for the model it loads.
@@ -552,14 +587,14 @@ Key decisions that keep the advice safe:
 | Document loading | PyPDF, pandas, openpyxl                                |
 | Language model   | Google Gemini (`google-genai` SDK)                     |
 | Speech           | gTTS                                                   |
-| Interface        | Streamlit, custom HTML / CSS                           |
+| Interface        | Streamlit, custom HTML / CSS / JavaScript, three.js    |
 | Data quality     | CleanVision, scikit-learn, matplotlib, seaborn         |
 | Deployment       | Docker, Docker Hub, Azure Container Apps, Azure Files  |
 
 ## Acknowledgements and data sources
 
 - **PlantVillage** dataset: maize and potato images.
-- **Jain (2026)** dataset: additional Indian crop images. *(Add full citation.)*
+- **Jain (2026)** dataset: additional Indian crop images. *(Full citation to be added.)*
 - Field photos for stage 2 fine-tuning:
   - **PlantDoc** (Singh et al., 2020; CC BY 4.0): maize and potato diseases.
   - **Shabrina et al. (2024)**, Potato Leaf Disease Dataset in Uncontrolled Environment, Mendeley Data, doi:10.17632/ptz377bwb8.1: potato late blight and healthy (Indonesia).
@@ -569,8 +604,6 @@ Key decisions that keep the advice safe:
 - **Directorate of Plant Protection, Quarantine & Storage (PPQS)** and the **Central Insecticides Board & Registration Committee (CIBRC)**, Government of India: treatment and registration records.
 - **ICAR** guidance on integrated pest management.
 - [Ultralytics](https://github.com/ultralytics/ultralytics), [LangChain](https://www.langchain.com/), [ChromaDB](https://www.trychroma.com/), [Streamlit](https://streamlit.io/), [Google Gemini](https://ai.google.dev/) and [Open-Meteo](https://open-meteo.com/).
-
-*Please replace the placeholder citations above with the full references used in the dissertation, including the source of the wheat images.*
 
 ## Disclaimer
 

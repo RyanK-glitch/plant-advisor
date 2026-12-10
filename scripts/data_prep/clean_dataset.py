@@ -1,6 +1,5 @@
 import time
 import os
-import pandas as pd
 from cleanvision import Imagelab
 
 if __name__ == '__main__':
