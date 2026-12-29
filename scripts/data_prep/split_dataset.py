@@ -1,11 +1,11 @@
-"""Clean and split data/processed into train (70%), val (15%) and test (15%).
+"""Cleans data/processed and re-splits it into train (70%), val (15%) and test (15%).
 
-Pools every image of each class from the existing split folders, removes exact
-duplicate images (same file bytes) so no image can appear in two splits, then
-makes a stratified 70/15/15 split so every class keeps the same proportions.
+It pools every image of each class from the current split folders and removes exact duplicates
+(identical file bytes), so the same image can never end up in two splits. Then it does a
+stratified 70/15/15 split, so every class keeps the same proportions.
 
-The new split is built in a temporary folder and only replaces data/processed
-once it is complete. Run from the project root:
+The new split is built in a temporary folder and only swapped in for data/processed once it's
+finished. Run it from the project root:
 
     python scripts/data_prep/split_dataset.py --force
 """
@@ -30,7 +30,7 @@ def file_md5(path):
 
 
 def collect_unique_images(class_name):
-    # Sort first so the kept copy and the shuffle are the same on every run
+    # Sort first, so every run keeps the same copy of a duplicate and shuffles the same way
     images = sorted(
         path
         for split in ("train", "val", "test")
@@ -48,7 +48,7 @@ def collect_unique_images(class_name):
 
 
 def split_counts(total):
-    # Val and test get the rounded share; train takes the remainder
+    # Val and test get their share rounded, and train gets whatever is left
     n_val = round(total * RATIOS["val"])
     n_test = round(total * RATIOS["test"])
     return {"train": total - n_val - n_test, "val": n_val, "test": n_test}
@@ -80,7 +80,7 @@ def main():
 
             for path, digest in unique[start:start + count]:
                 target = target_dir / path.name
-                # Different images can share a file name across the old train and val folders
+                # The old train and val folders can hold different images with the same file name
                 if target.exists():
                     target = target_dir / f"{path.parent.parent.name}_{path.name}"
                 shutil.copy2(path, target)
@@ -107,7 +107,7 @@ def main():
         totals = [sum(row[i] for row in summary) for i in range(1, 7)]
         writer.writerow(["TOTAL", *totals])
 
-    # Swap in the new split only after every file has been copied
+    # Only now that every file has been copied do we swap the new split in
     shutil.rmtree(SOURCE_DIR)
     BUILD_DIR.rename(SOURCE_DIR)
 

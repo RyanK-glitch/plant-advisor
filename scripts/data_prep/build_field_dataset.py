@@ -1,14 +1,15 @@
-"""Stage 2: build the field fine-tuning dataset for the plant disease classifier.
+"""Stage 2: builds the field fine-tuning dataset for the plant disease classifier.
 
-The field photos (about 6 GB) are kept outside the project, in ../plant-field-training by default;
-set FIELD_DATA_DIR to use another folder. Everything is written inside that folder; this project is
-only READ (its lab images in data/processed, for the top-up and for the duplicate check).
+The field photos come to about 6 GB, so they live outside the project, in ../plant-field-training
+unless FIELD_DATA_DIR says otherwise. Everything this script writes goes into that folder. The
+project itself is only READ from (its lab images in data/processed, for the top-up and the
+duplicate check).
 
-The field folder must hold the downloaded datasets, see SOURCES below: raw/plantdoc,
+The field folder needs the downloaded datasets listed in SOURCES below: raw/plantdoc,
 raw/shabrina_potato, raw/iari_wheat, raw/ethiopia_wheat, and train_images (Paddy Doctor).
 
-Run from the project folder, stages in order. Each stage is resumable and stops itself after --budget seconds,
-so just run it again until it prints "DONE":
+Run the stages in order from the project folder. Each one picks up where it left off and stops
+itself after --budget seconds, so just keep running it until it prints "DONE":
     python scripts/data_prep/build_field_dataset.py inventory
     python scripts/data_prep/build_field_dataset.py hash        # perceptual hashes (repeat until DONE)
     python scripts/data_prep/build_field_dataset.py plan        # duplicates, splits, oversampling
@@ -45,7 +46,7 @@ CLASSES = [
 ]
 IMG = {".jpg", ".jpeg", ".png", ".bmp", ".webp", ".tif", ".tiff"}
 
-# source -> list of (folder relative to ROOT, target class, fixed split or None)
+# For each source: (folder relative to ROOT, the class it belongs to, a fixed split or None)
 SOURCES = {
     "plantdoc": [
         ("raw/plantdoc/train/Corn rust leaf", "maize_common_rust", "trainval"),
@@ -78,14 +79,14 @@ SOURCES = {
     ],
 }
 
-DUP_DELETE = 4      # pHash bits: near-identical images -> keep one
-DUP_GROUP = 8       # pHash bits: look-alike images -> kept, but always in the same split
-LAB_LEAK = 6        # pHash bits: field image matching a lab image -> removed
+DUP_DELETE = 4      # pHash bits apart: basically the same photo, keep just one
+DUP_GROUP = 8       # pHash bits apart: look-alikes, keep them all but in the same split
+LAB_LEAK = 6        # pHash bits apart: a field photo that matches a lab image gets dropped
 VAL_FRAC, TEST_FRAC = 0.15, 0.15
-LAB_TOPUP = 100     # lab images per class added to train (300 for classes with no field data)
+LAB_TOPUP = 100     # lab images added to train per class (300 if a class has no field photos at all)
 LAB_TOPUP_NO_FIELD = 300
-LAB_VAL = 20        # lab images per class added to val
-MIN_TRAIN = 300     # oversample a class's field train images up to this many (max 4 copies each)
+LAB_VAL = 20        # lab images added to val per class
+MIN_TRAIN = 300     # top a class's field train photos up to this many by copying (4 copies of any one at most)
 MAX_SIDE = 1024
 
 
@@ -108,7 +109,7 @@ def write_csv(path, rows, fields):
 def open_image(path, size_hint=1024):
     im = Image.open(path)
     try:
-        im.draft("RGB", (size_hint, size_hint))  # fast JPEG decode for very large photos
+        im.draft("RGB", (size_hint, size_hint))  # decodes huge JPEGs at a lower resolution, much faster
     except Exception:
         pass
     return ImageOps.exif_transpose(im).convert("RGB")
@@ -136,7 +137,7 @@ def inventory(args):
 def hash_stage(args):
     start = time.time()
     todo = [("field", r["path"], ROOT / r["path"]) for r in read_csv(REPORT / "inventory.csv")]
-    lab_cache = Path.home() / "phash_reference.csv"  # hashes of the project's 11,881 lab images, if already made
+    lab_cache = Path.home() / "phash_reference.csv"  # hashes of the project's 11,881 lab images, reused if they're already there
     out = REPORT / "phash.csv"
     done = {(r["kind"], r["path"]) for r in read_csv(out)} if out.exists() else set()
     if not any(k == "lab" for k, _ in done):
@@ -184,11 +185,11 @@ def plan(args):
     lab = np.array([int(v, 16) for (k, _), v in hashes.items() if k == "lab" and v], dtype=np.uint64)
     print(f"{len(inv)} field images, {len(lab)} lab images hashed")
 
-    # 1. Field images that match a lab image (possible leakage into the old test set)
+    # 1. Field photos that match a lab image. These could leak into the old test set.
     lab_min = np.array([popcount64(lab ^ x).min() for x in h]) if len(lab) else np.full(len(h), 64)
     leak = lab_min <= LAB_LEAK
 
-    # 2. Look-alike groups among field images (union-find)
+    # 2. Group field photos that look alike (union-find)
     parent = list(range(len(h)))
 
     def find(i):
@@ -204,18 +205,19 @@ def plan(args):
             if d[j - i - 1] <= DUP_DELETE:
                 near.append((i, int(j), int(d[j - i - 1])))
 
-    # 3. Near-identical images: keep the first of each, drop the rest (and flag label conflicts)
+    # 3. Near-identical photos: keep the first, drop the rest, and note any that disagree on the label
     drop, conflicts = set(), []
     for i, j, dist in near:
         if i in drop or j in drop or leak[i] or leak[j]:
             continue
         if inv[i]["class"] != inv[j]["class"]:
             conflicts.append((inv[i]["path"], inv[i]["class"], inv[j]["path"], inv[j]["class"], dist))
-            drop.update((i, j))  # same picture, two labels: trust neither
+            drop.update((i, j))  # same picture with two different labels, so we trust neither
         else:
             drop.add(j)
 
-    # 4. Splits: fixed where the source gives one, otherwise by look-alike group per source and class
+    # 4. Splits. Use the source's own split where it has one; otherwise split by look-alike group,
+    #    separately for each source and class
     split = {}
     groups = defaultdict(list)
     for i, r in enumerate(inv):
@@ -255,7 +257,7 @@ def plan(args):
               [dict(zip(["path_a", "class_a", "path_b", "class_b", "hamming"], c)) for c in conflicts],
               ["path_a", "class_a", "path_b", "class_b", "hamming"])
 
-    # 5. Lab top-up from the main project (read only)
+    # 5. Top up with lab images from the main project (we only read from it)
     field_train = Counter(r["class"] for r in rows if r["split"] == "train")
     lab_rows = []
     for cls in CLASSES:
@@ -266,7 +268,7 @@ def plan(args):
                 lab_rows.append({"source": "lab_topup", "path": str(p), "class": cls, "split": lab_split})
     write_csv(REPORT / "plan_lab.csv", lab_rows, ["source", "path", "class", "split"])
 
-    # 6. Oversampling factor per class (field train images only)
+    # 6. How many times to copy each class's field train photos
     factors = {cls: (min(4, -(-MIN_TRAIN // field_train[cls])) if 0 < field_train[cls] < MIN_TRAIN else 1)
                for cls in CLASSES}
     (REPORT / "oversampling.json").write_text(json.dumps(
@@ -295,7 +297,7 @@ def copy_stage(args):
     for r in read_csv(REPORT / "plan_lab.csv"):
         src = Path(r["path"])
         jobs.append((src, ROOT / "dataset" / r["split"] / r["class"] / ("lab__" + src.stem + ".jpg"), True))
-    for cls in CLASSES:  # every class folder must exist in train and val
+    for cls in CLASSES:  # all 14 class folders in train and val, even empty ones, or train_field.py's class check fails
         for s in ("train", "val"):
             (ROOT / "dataset" / s / cls).mkdir(parents=True, exist_ok=True)
 
@@ -309,7 +311,7 @@ def copy_stage(args):
         dest.parent.mkdir(parents=True, exist_ok=True)
         first = dest.with_name(dest.name.split("__dup")[0] + ".jpg") if not primary else None
         if first is not None and first.exists():
-            dest.write_bytes(first.read_bytes())  # oversampled copy of an already-resized image
+            dest.write_bytes(first.read_bytes())  # extra copy for oversampling; the first one is already resized
         else:
             im = open_image(src, MAX_SIDE)
             im.thumbnail((MAX_SIDE, MAX_SIDE))

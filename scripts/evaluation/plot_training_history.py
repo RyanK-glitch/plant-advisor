@@ -2,28 +2,27 @@ import os
 import pandas as pd
 import matplotlib.pyplot as plt
 
-# Path to YOLO training results
-# Path to YOLO training results
+# The results.csv Ultralytics writes during training
 results_file = "runs/classify/crop_model_runs/yolo11m_staples_480_split70/results.csv"
 
-# Folder to save evaluation charts
+# Where the charts end up
 output_dir = "reports/figures"
 
-# Check if results.csv exists
+# Bail out if the run hasn't written results.csv yet (or the path above is wrong)
 if not os.path.exists(results_file):
     print(f"❌ File not found: {results_file}")
     exit()
 
-# Load training results
+# One row per epoch
 data = pd.read_csv(results_file)
 
-# Remove extra spaces from column names
+# Ultralytics pads the column names with spaces, so trim them
 data.columns = data.columns.str.strip()
 
-# Create output folder if needed
+# Make the output folder if it isn't there yet
 os.makedirs(output_dir, exist_ok=True)
 
-# Plot training and validation loss
+# Loss curves first. If val loss climbs while train loss keeps falling, it's overfitting.
 plt.figure(figsize=(10, 6))
 
 if "train/loss" in data.columns:
@@ -39,7 +38,7 @@ plt.legend()
 plt.grid(alpha=0.3)
 plt.tight_layout()
 
-# Save loss chart
+# 300 dpi so it prints cleanly in the dissertation
 plt.savefig(
     "reports/figures/training_loss.png",
     dpi=300
@@ -48,7 +47,7 @@ plt.savefig(
 plt.show()
 
 
-# Plot classification accuracy
+# Then top-1 accuracy on val, if this run logged it
 if "metrics/accuracy_top1" in data.columns:
     plt.figure(figsize=(10, 6))
 
@@ -65,7 +64,7 @@ if "metrics/accuracy_top1" in data.columns:
     plt.grid(alpha=0.3)
     plt.tight_layout()
 
-    # Save accuracy chart
+    # Same resolution as the loss chart
     plt.savefig(
         "reports/figures/training_accuracy.png",
         dpi=300

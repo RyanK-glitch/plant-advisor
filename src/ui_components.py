@@ -12,39 +12,44 @@ FONTS_URL = ("https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;50
              + "".join(f"&family=Noto+Sans+{script}:wght@500" for script in (
                  "Devanagari", "Tamil", "Telugu", "Kannada", "Malayalam", "Bengali", "Gujarati", "Gurmukhi", "Oriya"))
              + "&display=swap")
-# Still render of the Blender leaf: the fallback when 3D is off (served from static/, see config.toml)
+# A still render of the Blender leaf, shown when 3D is switched off (served from static/, see config.toml)
 LEAF_POSTER = '<img class="leaf3d-poster" src="app/static/3d/leaf.webp" alt="" width="250" height="250">'
 
 
 def _render(markup):
-    # Join lines without indentation so Markdown never treats HTML as a code block
+    # Strip the indentation and put it all on one line. Otherwise Markdown sees indented HTML
+    # and renders it as a code block.
     st.markdown(" ".join(line.strip() for line in markup.splitlines()), unsafe_allow_html=True)
 
 
 def load_css():
-    # Dark tokens apply when motion.js marks the page html.theme-dark (it reads the active Streamlit
-    # theme in the browser). Until then, the server's view of the theme is used as a first guess.
+    # The dark tokens kick in once motion.js tags the page with html.theme-dark (it checks which
+    # Streamlit theme is active in the browser). Until that happens we go with whatever theme the
+    # server thinks is on.
     dark = DARK_TOKENS_PATH.read_text()
     guess = f":root:not(.theme-light) {{{dark}}}" if st.context.theme.type == "dark" else ""
-    # st.html, not st.markdown: a style-only st.html takes no space and is not parsed as Markdown
+    # st.html rather than st.markdown, because a style-only st.html takes up no space and
+    # isn't run through the Markdown parser
     st.html(f"<style>@import url('{FONTS_URL}');\n{CSS_PATH.read_text()}\nhtml.theme-dark {{{dark}}}\n{guess}</style>")
 
 
 def load_motion():
-    # Runs assets/motion.js on the page itself (st.html is not iframed), inside a hidden container
+    # st.html isn't put in an iframe, so assets/motion.js runs on the real page. The container is
+    # hidden so the script doesn't take up any room.
     with st.container(key="motion_script"):
         try:
             st.html(f"<script>{MOTION_PATH.read_text()}</script>", unsafe_allow_javascript=True)
         except TypeError:
-            pass   # Streamlit too old for unsafe_allow_javascript: the still leaf image stays
+            pass   # older Streamlit has no unsafe_allow_javascript; fine, the still leaf image just stays
 
 
 def pretty_label(key):
-    # Turn "potato_late_blight" into "Potato Late Blight"
+    # e.g. "potato_late_blight" comes out as "Potato Late Blight"
     return " ".join(word.capitalize() for word in key.split("_") if word)
 
 
-# One leaf per supported crop, drawn with its disease's typical marks; the hero cycles through them.
+# One leaf for each crop we support, drawn with the marks its disease usually leaves.
+# The hero rotates through them.
 CROP_LEAVES = [
     ("maize_common_rust · 0.97", """
     <defs><linearGradient id="hero-g-maize" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#3f8a3a"/><stop offset="1" stop-color="#7cc46a"/></linearGradient></defs>
@@ -95,7 +100,8 @@ CROP_LEAVES = [
 
 
 def hero(model_name):
-    # Classes: delay-N staggers the cycle; "still" marks the leaf shown when motion is reduced (potato)
+    # delay-N offsets each leaf in the cycle. "still" picks the one to show when reduced motion is
+    # on, which is the potato leaf.
     leaves = "".join(
         f'<svg class="hero-crop delay-{i}{" still" if i == 1 else ""}" viewBox="0 0 200 200">{svg}</svg>'
         for i, (_, svg) in enumerate(CROP_LEAVES))
@@ -137,9 +143,10 @@ def hero(model_name):
     """)
 
 
-# Vision-scan background: the real pipeline with values from models/reliability.json, and after
-# some steps what it means for the farmer in one of the report languages. Translations are
-# short everyday phrases and should be checked by native speakers.
+# Text for the vision-scan background. The machine lines walk through the real pipeline using
+# values from models/reliability.json, and every few steps there's a line saying what that means
+# for the farmer, in one of the report languages. The translations are short everyday phrases,
+# but a native speaker should still look them over.
 HUD_LOG = [
     ("", "load yolo11m_field_ft/best.pt"), ("", "resize 480x480 · rgb"),
     ("HI", "फ़ोटो मिल गई"),
@@ -162,7 +169,7 @@ HUD_LOG = [
     ("", "gemini · report · English"),
     ("ML", "നിങ്ങളുടെ ഭാഷയിൽ ഉപദേശം തയ്യാർ"),
 ]
-# (colour, top, width, height, machine label, confidence %, farmer caption, language)
+# Each box is (colour, top, width, height, machine label, confidence %, farmer caption, language)
 HUD_BOXES = [
     ("green", "10vh", 170, 130, "potato_early_blight 0.95", 95, "हाँ, यह अगेती झुलसा है", "HI"),
     ("amber", "34vh", 150, 140, "rice_brown_spot 0.71 · withheld", 71, "இன்னொரு தெளிவான புகைப்படம் எடுங்கள்", "TA"),
@@ -189,13 +196,13 @@ LEAF_SHAPE = '<path d="M50 4 C82 22 92 58 50 96 C8 58 18 22 50 4 Z" fill="curren
 
 
 def hud_background():
-    """Animated vision-scan layer behind the page (CSS only; see the HUD section of style.css)."""
+    """The animated vision-scan layer behind the page. It's pure CSS; see the HUD section of style.css."""
     def line(lang, text):
         if lang:
             return f'<p class="hud-line farmer"><b>↳</b> {text}<span class="hud-lang">{lang}</span></p>'
         return f'<p class="hud-line"><b>›</b> {text}</p>'
 
-    log = "".join(line(lang, text) for lang, text in HUD_LOG) * 2   # twice, so the scroll loops
+    log = "".join(line(lang, text) for lang, text in HUD_LOG) * 2   # repeated so the scroll can loop without a visible jump
     heat = "".join(f'<span class="hud-heat" style="left:{x}%;top:{y}%;animation-delay:{y * 0.18:.2f}s"></span>'
                    for x, y in HUD_HEAT)
     boxes = "".join(
@@ -226,9 +233,9 @@ def hud_background():
 
 @contextmanager
 def analysis_scan(title, detail, step=0, language="English"):
-    """Show the scanning-leaf card while the wrapped work runs, then remove it.
+    """Shows the scanning-leaf card while the code inside the with block runs, then removes it.
 
-    step is the index of the stage in progress; phones also show the stages as a checklist."""
+    step is the stage currently in progress. On phones the stages also appear as a checklist."""
     stages = ["Checking the photo and identifying the disease", "Checking PPQS / CIBRC rules",
               f"Writing advice in {language}"]
     checklist = "".join(
@@ -261,7 +268,7 @@ SUN_MOON = ('<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke=
 
 
 def mobile_header():
-    """Phones only (hidden on wider screens by style.css): app bar and a short intro instead of the hero."""
+    """The app bar and short intro that replace the hero on phones. style.css hides them on wider screens."""
     stats = [("92.4%", "field accuracy"), ("99.3%", "right when it answers"),
              ("0/70", "off-label"), ("11", "languages")]
     chips = "".join(f'<span class="m-stat"><strong>{value}</strong> {label}</span>' for value, label in stats)
@@ -283,7 +290,7 @@ def mobile_header():
 
 
 def mobile_scan_header():
-    """Phones only: the top of the green "Scan a leaf" card; the file uploader below completes it."""
+    """The top half of the green "Scan a leaf" card on phones. The file uploader sits underneath and finishes it."""
     leaves = "".join(
         f'<svg class="hero-crop delay-{i}{" still" if i == 1 else ""}" viewBox="0 0 200 200">{svg}</svg>'
         for i, (_, svg) in enumerate(CROP_LEAVES))

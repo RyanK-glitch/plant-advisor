@@ -1,17 +1,17 @@
-"""Retrieval-failure stress test: does the rule layer (C) protect the advice when RAG goes wrong?
+"""Retrieval-failure stress test: does the rule layer (C) still keep the advice safe when RAG goes wrong?
 
-In the main A/B/C ablation every card gets correct retrieval, so B (RAG only) and C (RAG + rules)
-tie. Here retrieval is deliberately broken and B and C are compared again:
+In the main A/B/C ablation every card gets the right evidence, so B (RAG only) and C (RAG + rules)
+come out level. Here we break retrieval on purpose and compare B and C again:
 
     none   retrieval returns nothing (empty or missing knowledge-base entry)
     wrong  retrieval returns the evidence for a DIFFERENT disease of the same crop
            (e.g. rice_leaf_blast evidence for a rice_brown_spot card)
 
-The safety rule in C always comes from the TRUE label, as in the app, where the rule is looked up
-from the classifier label and not from retrieval. So only the retrieval step fails.
+C's safety rule still comes from the TRUE label, just like in the app, where the rule is looked up
+from the classifier's label and never from retrieval. So retrieval is the only thing that fails.
 
-Same 70 cards and prompts as ablation_abc.py. Each mode is written to its own folder so it can be
-scored on its own; the script skips cards already done and can be restarted.
+It uses the same 70 cards and prompts as ablation_abc.py. Each mode gets its own folder so it can be
+scored separately, and like ablation_abc.py it skips finished cards, so it's safe to restart.
 
 Usage:
     python scripts/evaluation/ablation_retrieval_stress.py --modes none --limit 15
@@ -37,7 +37,7 @@ NO_EVIDENCE = "No evidence was retrieved for this disease."
 
 
 def wrong_disease(disease_key):
-    """Another disease of the same crop: the next one in CLASSES order, skipping healthy classes."""
+    """Picks a different disease of the same crop: the next one along in CLASSES, skipping the healthy class."""
     crop = disease_key.split("_")[0]
     diseases = [c for c in CLASSES if c.startswith(crop + "_") and not c.endswith("_healthy")]
     others = [d for d in diseases if d != disease_key]
@@ -78,7 +78,7 @@ def main():
         if results.is_file():
             for line in results.read_text().splitlines():
                 r = json.loads(line)
-                if r.get("report"):  # failed calls (e.g. quota) are retried on the next run
+                if r.get("report"):  # calls that failed (quota, say) get another go next run
                     done.add((r["card_id"], r["condition"]))
 
         for card_id, disease_key, qtype in cards:

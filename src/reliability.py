@@ -1,13 +1,13 @@
 """Calibration, abstention and unknown-input (OOD) checks for the YOLO11-cls model.
 
-Ultralytics' predict() keeps only softmax probabilities, so LogitCapture hooks the
-Classify head's final linear layer to recover the raw logits and the 1280-d feature
-vector that feeds it. Everything else here is plain numpy so it can be unit tested.
+Ultralytics' predict() only hands back softmax probabilities, so LogitCapture puts a hook on
+the last linear layer of the Classify head to get at the raw logits and the 1280-d feature
+vector going into it. Everything else in this file is plain numpy, which keeps it easy to test.
 
-Decision order used by the app (ReliabilityGate.assess):
-    1. Unknown input  - kNN feature distance too far from every training image -> no advice
-    2. Low confidence - calibrated confidence below the abstention threshold   -> no advice
-    3. Otherwise      - diagnosis continues to InputGuard, RAG and the rule engine
+How the app uses this (see InputGuard.analyse):
+    1. Unknown input  - the kNN feature distance is too far from every training image -> no advice
+    2. Low confidence - the calibrated confidence is under the abstention threshold   -> no advice
+    3. Otherwise      - the diagnosis carries on to RAG and the rule engine
 """
 import json
 from pathlib import Path
@@ -22,11 +22,13 @@ DEFAULT_BANK = PROJECT_DIR / "models" / "ood_feature_bank.npy"
 # --------------------------------------------------------------------------- logits
 
 class LogitCapture:
-    """Records the input (feature) and output (raw logits) of Classify.linear on every forward pass."""
+    """Hooks Classify.linear and keeps what goes in (the features) and what comes out (the raw
+    logits) on every forward pass."""
 
     def __init__(self, yolo, imgsz=None, device=None):
-        # predict() runs a separate copy of the network held by yolo.predictor, so run one
-        # warm-up prediction to create it, then hook that copy rather than yolo.model
+        # predict() doesn't run yolo.model directly. It uses its own copy held by yolo.predictor,
+        # which only exists after the first prediction, so we do one throwaway prediction to
+        # create it and then hook that copy.
         self.yolo = yolo
         if getattr(yolo, "predictor", None) is None:
             yolo.predict(np.zeros((64, 64, 3), dtype=np.uint8), verbose=False, device=device,
@@ -36,7 +38,7 @@ class LogitCapture:
         self.sync()
 
     def sync(self):
-        """Re-attach if Ultralytics rebuilt its predictor (e.g. after a device change)."""
+        """Hooks back on if Ultralytics has rebuilt its predictor, which happens after a device change for example."""
         linear = self.yolo.predictor.model.model.model[-1].linear
         if linear is not self.linear:
             if self.handle is not None:
@@ -49,7 +51,7 @@ class LogitCapture:
         self.logits.append(output.detach().float().cpu().numpy())
 
     def pop(self):
-        """Return (logits, features) captured since the last pop, then clear the buffers."""
+        """Hands back (logits, features) captured since the last call and empties the buffers."""
         if not self.logits:
             raise RuntimeError("No forward pass was captured; check the model is a YOLO classify model.")
         logits, features = np.concatenate(self.logits), np.concatenate(self.features)
@@ -75,7 +77,8 @@ def nll(logits, labels, temperature=1.0):
 
 
 def fit_temperature(logits, labels, low=0.05, high=20.0):
-    """One temperature T minimising validation NLL (Guo et al., 2017). Golden-section search on log T."""
+    """Finds the single temperature T with the lowest validation NLL (Guo et al., 2017), using a
+    golden-section search over log T."""
     a, b = np.log(low), np.log(high)
     ratio = (np.sqrt(5) - 1) / 2
     c, d = b - ratio * (b - a), a + ratio * (b - a)
@@ -89,7 +92,7 @@ def fit_temperature(logits, labels, low=0.05, high=20.0):
 
 
 def calibration_metrics(probs, labels, n_bins=15):
-    """Accuracy, ECE, MCE (equal-width bins on top-1 confidence), NLL and multiclass Brier score."""
+    """Accuracy, ECE and MCE (equal-width bins over the top-1 confidence), plus NLL and the multiclass Brier score."""
     probs, labels = np.asarray(probs), np.asarray(labels)
     conf, pred = probs.max(axis=1), probs.argmax(axis=1)
     correct = (pred == labels).astype(float)
@@ -123,14 +126,14 @@ def calibration_metrics(probs, labels, n_bins=15):
 # ------------------------------------------------------------------------ abstention
 
 def risk_coverage(confidence, correct):
-    """Selective risk at every coverage level when the least confident images are rejected first."""
+    """Selective risk at each coverage level, dropping the least confident images first."""
     order = np.argsort(-np.asarray(confidence), kind="stable")
     errors = 1 - np.asarray(correct, dtype=float)[order]
     n = len(errors)
     coverage = np.arange(1, n + 1) / n
     risk = np.cumsum(errors) / np.arange(1, n + 1)
     aurc = float(np.mean(risk))
-    # Excess AURC over an oracle that rejects every error first (Geifman et al., 2019)
+    # How much worse we do than an oracle that would drop every wrong answer first (Geifman et al., 2019)
     err_rate = errors.mean()
     oracle = np.maximum(0, (np.arange(1, n + 1) - (n - errors.sum())) / np.arange(1, n + 1))
     return {"coverage": coverage, "risk": risk, "aurc": aurc,
@@ -138,7 +141,8 @@ def risk_coverage(confidence, correct):
 
 
 def threshold_for_risk(confidence, correct, target_risk):
-    """Lowest confidence threshold whose accepted set has selective risk <= target (max coverage)."""
+    """The lowest confidence threshold where the images we keep have selective risk <= target,
+    i.e. the threshold that keeps the most images."""
     confidence = np.asarray(confidence)
     correct = np.asarray(correct, dtype=float)
     best = None
@@ -168,7 +172,7 @@ def selective_summary(confidence, correct, threshold):
 
 
 # ---------------------------------------------------------------------- OOD scores
-# Convention: higher score = more in-distribution (more like the training data).
+# Throughout this section a higher score means the image looks more like the training data.
 
 def msp_score(logits, temperature=1.0):
     return softmax(logits, temperature).max(axis=1)
@@ -190,8 +194,8 @@ def l2_normalise(x):
 
 
 class KNNScorer:
-    """Deep nearest-neighbour OOD score (Sun et al., 2022): minus the distance to the k-th
-    nearest normalised training feature."""
+    """Deep nearest-neighbour OOD score (Sun et al., 2022). It's the negative distance to the
+    k-th closest normalised training feature."""
 
     def __init__(self, bank, k=10):
         self.bank = l2_normalise(bank)
@@ -209,8 +213,8 @@ class KNNScorer:
 
 
 def ood_metrics(id_scores, ood_scores, tpr=0.95):
-    """AUROC with in-distribution as the positive class, and the share of OOD images still
-    accepted when the threshold keeps 95% of in-distribution images (FPR@95TPR)."""
+    """AUROC, treating in-distribution as the positive class, and FPR@95TPR: the share of OOD
+    images that still get through when the threshold keeps 95% of the in-distribution ones."""
     from sklearn.metrics import roc_auc_score
     id_scores, ood_scores = np.asarray(id_scores), np.asarray(ood_scores)
     y = np.r_[np.ones(len(id_scores)), np.zeros(len(ood_scores))]
@@ -243,11 +247,11 @@ class ReliabilityGate:
 
     @classmethod
     def load_if_available(cls, config_path=DEFAULT_CONFIG, bank_path=DEFAULT_BANK, model_path=None):
-        """Load the gate only if it was calibrated for the model the app is using.
+        """Only loads the gate if it was calibrated for the model the app is actually running.
 
-        Temperature, thresholds and the kNN feature bank all belong to one set of weights;
-        used with another model they would refuse almost every photo. On a mismatch the app
-        runs without the reliability checks (as before calibration) and prints a warning.
+        The temperature, the thresholds and the kNN feature bank are all tied to one set of
+        weights. Paired with a different model they would turn away almost every photo, so on
+        a mismatch we print a warning and run without the reliability checks, as before calibration.
         """
         if not Path(config_path).is_file():
             return None

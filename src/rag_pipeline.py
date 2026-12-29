@@ -13,11 +13,11 @@ PROJECT_DIR = Path(__file__).resolve().parent.parent
 
 
 class RegulatoryRAG:
-    # Chemical names and doses come only from the verified PPQS/CIBRC table, so the
-    # other knowledge-base files contribute symptoms, conditions and prevention only
+    # Chemical names and doses must only ever come from the verified PPQS/CIBRC table. The other
+    # knowledge-base files are only there for symptoms, conditions and prevention.
     TABLE_SHEETS = {
         "crop_disease_rag_advisory_india.xlsx": {
-            # Row 1 is a title, so the column names are on row 2
+            # The first row is a title, so the real column names are on the second
             "Advisory Data": (1, [
                 "record_id", "crop", "condition", "causal_agent", "agent_type",
                 "key_symptoms", "favouring_conditions", "integrated_management"
@@ -28,12 +28,13 @@ class RegulatoryRAG:
         }
     }
 
-    # Chemical table of each advisory PDF, up to the prevention section
+    # Matches the chemical table in each advisory PDF, up to where the prevention section starts
     PDF_CHEMICAL_SECTION = re.compile(
         r"Chemical treatment\s*-\s*only after the disease is confirmed.*?"
         r"(?=Prevention and integrated management)",
         re.S | re.I
     )
+    # The header and footer lines printed on every PDF page
     PDF_PAGE_FURNITURE = re.compile(
         r"^(Plant Disease Safe-RAG Knowledge Base.*|"
         r"Verify the current product label and local registration before field use.*)$",
@@ -43,7 +44,7 @@ class RegulatoryRAG:
     def __init__(self, persist_directory=PROJECT_DIR / "chroma_db", load_existing=True):
         self.persist_directory = str(persist_directory)
 
-        # BGE embeddings are normalized for reliable similarity comparison
+        # Normalising the BGE vectors keeps the similarity scores comparable
         self.embeddings = HuggingFaceEmbeddings(
             model_name="BAAI/bge-large-en-v1.5",
             model_kwargs={"device": "cpu"},
@@ -51,7 +52,7 @@ class RegulatoryRAG:
         )
 
         self.vector_store = None
-        # Skip opening the old database when a clean rebuild is requested
+        # No point opening the old database if we're about to rebuild it from scratch
         if load_existing and os.path.exists(self.persist_directory):
             self.vector_store = Chroma(
                 persist_directory=self.persist_directory,
@@ -63,7 +64,7 @@ class RegulatoryRAG:
         return str(value).strip() if pd.notna(value) else ""
 
     def _load_pdf_file(self, file_path):
-        # One document per advisory PDF, with its chemical table removed
+        # Each advisory PDF becomes one document, with its chemical table cut out
         text = "\n".join(page.extract_text() or "" for page in PdfReader(str(file_path)).pages)
         text = self.PDF_PAGE_FURNITURE.sub("", text)
         text = self.PDF_CHEMICAL_SECTION.sub(
@@ -88,7 +89,7 @@ class RegulatoryRAG:
         if sheet_rules is None:
             return pd.read_excel(file_path, sheet_name=None, engine="openpyxl")
 
-        # Known workbooks: only the data sheets, and only the allowed columns
+        # For the workbooks we know about, read just the data sheets and only the columns we allow
         tables = {}
         for sheet_name, (header_row, columns) in sheet_rules.items():
             dataframe = pd.read_excel(
@@ -101,7 +102,7 @@ class RegulatoryRAG:
         return tables
 
     def _load_table_file(self, file_path):
-        # Store each spreadsheet row as one structured RAG document
+        # Each spreadsheet row becomes its own structured RAG document
         file_path = Path(file_path)
         tables = self._read_tables(file_path)
         documents = []
@@ -126,7 +127,7 @@ class RegulatoryRAG:
         return documents
 
     def ingest_documents(self, docs_path=PROJECT_DIR / "knowledge_base", rebuild=True):
-        # Rebuild to prevent outdated metadata and duplicated chunks
+        # Start from scratch each time so we never end up with stale metadata or duplicate chunks
         if rebuild and os.path.exists(self.persist_directory):
             shutil.rmtree(self.persist_directory)
 
@@ -158,7 +159,7 @@ class RegulatoryRAG:
         if self.vector_store is None:
             return {"context": "", "records": [], "has_verified": False}
 
-        # Retrieve exact disease records first, then supporting semantic evidence
+        # Grab the records for this exact disease first, then top up with whatever else is semantically close
         exact = self.vector_store.similarity_search(
             query, k=2, filter={"disease_key": disease_key}
         ) if disease_key else []
@@ -172,7 +173,7 @@ class RegulatoryRAG:
                 seen.add(identity)
                 documents.append(document)
 
-        # Keep only evidence that matches the detected disease or crop
+        # Drop anything that isn't about the detected disease (by key, or by naming both the crop and disease)
         disease_phrase = disease_key.removeprefix(f"{crop_key}_").replace("_", " ")
         filtered = [
             doc for doc in documents
@@ -196,5 +197,5 @@ class RegulatoryRAG:
 
 
 if __name__ == "__main__":
-    # Run this file whenever the knowledge base changes
+    # Re-run this file any time the knowledge base changes
     RegulatoryRAG(load_existing=False).ingest_documents(rebuild=True)

@@ -21,7 +21,7 @@
     --track: #e8eee9;
     --dash: #a9c9b1;
     --button-hover: var(--leaf-700);
-    /* Vision-scan background (dark values in dark-tokens.css) */
+    /* Colours for the vision-scan background (the dark ones are in dark-tokens.css) */
     --hud-dot: rgba(46, 125, 50, 0.14);
     --hud-grid: rgba(46, 125, 50, 0.22);
     --hud-glow: rgba(126, 212, 145, 0.25);
@@ -53,7 +53,7 @@ html, body, [data-testid="stAppViewContainer"] {
 }
 
 [data-testid="stHeader"] {
-    /* Frosted, so page text never shows through the toolbar while scrolling */
+    /* Frosted glass, so page text doesn't show through the toolbar as you scroll */
     background: color-mix(in srgb, var(--page) 80%, transparent);
     -webkit-backdrop-filter: blur(10px);
     backdrop-filter: blur(10px);
@@ -207,7 +207,7 @@ html, body, [data-testid="stAppViewContainer"] {
     font-size: 0.8rem;
 }
 
-/* Upload hint card */
+/* The photo tips card next to the uploader */
 .hint-card {
     background: var(--card);
     border: 1px solid var(--line);
@@ -269,7 +269,7 @@ html, body, [data-testid="stAppViewContainer"] {
 .confidence-note.medium { background: var(--amber-100); color: var(--amber-600); }
 .confidence-note.low { background: var(--red-100); color: var(--red-600); }
 
-/* Confidence ring: a conic gradient masked by an inner circle */
+/* The confidence ring is a conic gradient with a circle laid over the middle */
 .ring {
     --ring: var(--leaf-600);
     flex: none;
@@ -323,7 +323,7 @@ html, body, [data-testid="stAppViewContainer"] {
 .badge.warning { background: var(--amber-100); color: var(--amber-600); }
 .badge.rejected { background: var(--red-100); color: var(--red-600); }
 
-/* Status accent on the rule card */
+/* Coloured edge on the rule card, so the status shows at a glance */
 .card.status-approved { border-left: 5px solid var(--leaf-600); }
 .card.status-warning { border-left: 5px solid var(--amber-600); }
 .card.status-rejected { border-left: 5px solid var(--red-600); }
@@ -587,7 +587,7 @@ html, body, [data-testid="stAppViewContainer"] {
 .leaf3d-poster {
     object-fit: contain;
     filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.25));
-    animation: leaf-float 6s ease-in-out infinite;   /* light motion while 3D loads, or instead of it */
+    animation: leaf-float 6s ease-in-out infinite;   /* a gentle bob while the 3D loads, or for good if it never does */
 }
 
 @keyframes leaf-float {
@@ -595,7 +595,7 @@ html, body, [data-testid="stAppViewContainer"] {
     50% { transform: translateY(-6px) rotate(2deg); }
 }
 
-/* Analysing state, shown while the model or Gemini is working */
+/* The card that shows while the model or Gemini is busy */
 .scan-card {
     display: flex;
     align-items: center;
@@ -644,7 +644,7 @@ html, body, [data-testid="stAppViewContainer"] {
     100% { transform: translateX(290%); }
 }
 
-/* Cards: rise into place, then tilt slightly towards the mouse */
+/* Cards slide up into place, then lean a little towards the mouse */
 .card, .hint-card, .step, .scan-card {
     transform: perspective(900px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
     transition: transform 0.25s ease, box-shadow 0.25s ease;
@@ -662,7 +662,7 @@ html, body, [data-testid="stAppViewContainer"] {
     from { opacity: 0; transform: perspective(900px) rotateX(12deg) translateY(14px); }
 }
 
-/* Reduced motion: no movement at all; the still leaf image stays */
+/* With reduced motion on, nothing moves and the still leaf image stays put */
 @media (prefers-reduced-motion: reduce) {
     .leaf3d-poster, .scan-bar span, .card, .hint-card, .step, .scan-card {
         animation: none !important;
@@ -672,13 +672,13 @@ html, body, [data-testid="stAppViewContainer"] {
     .scan-bar span { width: 100%; opacity: 0.6; }
 }
 
-/* Phones: smaller scanning card */
+/* A smaller scanning card on phones */
 @media (max-width: 640px) {
     .scan-card { padding: 0.9rem 1rem; gap: 0.9rem; }
     .scan-card .leaf3d { width: 84px; }
 }
 
-/* The container that runs motion.js takes no space */
+/* The container that holds motion.js shouldn't take up any room */
 .st-key-motion_script { display: none; }
 
 /* ---------- Hero: AI console ---------- */
@@ -821,7 +821,7 @@ html, body, [data-testid="stAppViewContainer"] {
     animation: hero-scan 7s ease-in-out infinite;
 }
 
-/* Four crop leaves take turns in the frame; each tag shows with its leaf */
+/* The four crop leaves take turns in the frame, each with its own label */
 .hero-crop {
     position: absolute;
     inset: 12%;
@@ -883,7 +883,7 @@ html, body, [data-testid="stAppViewContainer"] {
     width: var(--hud-main-w, 100vw);
     z-index: -1;
     pointer-events: none;
-    overflow: clip;                 /* not hidden: that would stop .hud-view from sticking */
+    overflow: clip;                 /* clip, not hidden: hidden would stop .hud-view from sticking */
     container-type: inline-size;
     font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
@@ -938,7 +938,7 @@ html, body, [data-testid="stAppViewContainer"] {
 
 .hud-heat { position: absolute; width: 16px; height: 16px; border-radius: 3px; background: var(--hud-heat); opacity: 0; animation: hud-heat 18s linear infinite; }
 
-/* Left gutter: the pipeline log, technical lines and farmer lines */
+/* Left gutter: the scrolling pipeline log, mixing machine lines and farmer lines */
 .hud-log {
     position: absolute;
     top: 12vh;
@@ -981,7 +981,7 @@ html, body, [data-testid="stAppViewContainer"] {
     vertical-align: 1px;
 }
 
-/* Right gutter: detections that lock on, with what they mean for the farmer */
+/* Right gutter: detection boxes that lock on, each with what it means for the farmer */
 .hud-boxes { position: absolute; inset: 0; display: none; }
 .hud-box {
     position: absolute;
@@ -1045,7 +1045,7 @@ html, body, [data-testid="stAppViewContainer"] {
 .hud-box.d2, .hud-box.d2 .hud-tag, .hud-box.d2 .hud-conf i, .hud-box.d2 .hud-say { animation-delay: -10s; }
 .hud-box.d3, .hud-box.d3 .hud-tag, .hud-box.d3 .hud-conf i, .hud-box.d3 .hud-say { animation-delay: -15s; }
 
-/* Bottom of the page: farmers' questions and the pipeline ticker */
+/* Along the bottom: farmers' questions and the pipeline ticker */
 .hud-foot { position: absolute; left: 0; right: 0; bottom: 18px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
 .hud-asks { position: relative; width: 100%; height: 22px; }
 .hud p.hud-ask {
@@ -1096,12 +1096,12 @@ html, body, [data-testid="stAppViewContainer"] {
     13%, 100% { }
 }
 
-/* Show the gutter elements only where the gutters are wide enough to hold them */
+/* Only show the gutter pieces when there's actually room for them beside the content */
 @container (min-width: 1270px) { .hud-boxes { display: block; } }
 @container (min-width: 1300px) { .hud-log { display: block; } }
 @container (max-width: 700px) { .hud-stages, .hud-heat { display: none; } .hud p.hud-ask { font-size: 12px; white-space: normal; } }
 
-/* Reduced motion: the background holds still and the hero shows one leaf */
+/* With reduced motion on, the background stops and the hero sticks to one leaf */
 @media (prefers-reduced-motion: reduce) {
     .hud *, .hero * { animation: none !important; }
     .hud-beam, .hud-heat, .hero-scan { display: none; }
@@ -1110,19 +1110,19 @@ html, body, [data-testid="stAppViewContainer"] {
     .hero-crop.still, .hero-tag.still { opacity: 1; }
 }
 
-/* The container holding the background takes no space, and nothing inside it is positioned,
-   so the layer is placed against .block-container */
+/* The background's container takes no space and nothing inside it is positioned, so the
+   layer ends up placed against .block-container, which is what we want */
 .st-key-hud_layer { height: 0; min-height: 0; margin-bottom: -1rem; overflow: visible; }
 .st-key-hud_layer [data-testid="stElementContainer"],
 .st-key-hud_layer [data-testid="stMarkdown"],
 .st-key-hud_layer [data-testid="stMarkdownContainer"] { position: static; }
 
-/* ---------- Phones: get the farmer to the upload quickly ---------- */
+/* ---------- Phones: get the farmer to the upload button fast ---------- */
 @media (max-width: 640px) {
     .st-key-run_analysis, .st-key-run_analysis button { width: 100%; }
     .block-container { padding: 3.5rem 0.9rem 7rem; }
 
-    /* Compact hero: leaf frame as a badge in the corner, stats in one row, chips hidden */
+    /* Shrink the hero: the leaf frame becomes a corner badge, stats go in one row, chips are hidden */
     .hero { display: block; padding: 1.05rem 1.05rem 1rem; margin-bottom: 0.9rem; border-radius: 14px; }
     .hero-text { gap: 0.5rem; }
     .hero-top, .hero h1 { padding-right: 88px; }
@@ -1138,7 +1138,7 @@ html, body, [data-testid="stAppViewContainer"] {
     .hero-visual { position: absolute; top: 0.6rem; right: 0.6rem; width: 88px; height: 88px; }
     .hero-corner { width: 12px; height: 12px; }
 
-    /* Steps as one compact row */
+    /* Squeeze the steps into one row */
     .steps { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; margin-bottom: 0.5rem; }
     .step { flex-direction: column; align-items: center; text-align: center; gap: 0.3rem; padding: 0.6rem 0.4rem; }
     .step-text { display: none; }
@@ -1147,7 +1147,7 @@ html, body, [data-testid="stAppViewContainer"] {
     .section-title { font-size: 1rem; margin: 1.1rem 0 0.5rem; }
     .card { padding: 1rem; }
 
-    /* Diagnosis: ring stays beside the result */
+    /* Keep the confidence ring next to the result instead of dropping below it */
     .card.diagnosis { flex-direction: row; align-items: center; gap: 0.9rem; padding: 1rem; }
     .diagnosis .card-value { font-size: 1.3rem; }
     .ring { width: 86px; height: 86px; }
@@ -1155,7 +1155,7 @@ html, body, [data-testid="stAppViewContainer"] {
     .ring-inner strong { font-size: 1rem; }
     .ring-inner span { font-size: 0.6rem; }
 
-    /* Safety facts two per row */
+    /* Two safety facts per row */
     .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; }
     .fact { padding: 0.5rem 0.6rem; }
     .fact-label { font-size: 0.62rem; }
@@ -1163,8 +1163,8 @@ html, body, [data-testid="stAppViewContainer"] {
 
     .st-key-run_analysis button { min-height: 3.1rem; font-size: 1.02rem; }
 
-    /* Paragraph sizes: Streamlit's markdown "p { font-size: inherit }" outranks a bare class,
-       so these need the extra parent selector to apply */
+    /* Streamlit's markdown "p { font-size: inherit }" beats a plain class, so these need the
+       extra parent selector or they'd be ignored */
     .hero p.hero-eyebrow { font-size: 0.6rem; line-height: 1.4; }
     .hero p.hero-lead { font-size: 0.86rem; line-height: 1.45; }
     .step p.step-title { font-size: 0.85rem; }
@@ -1176,12 +1176,12 @@ html, body, [data-testid="stAppViewContainer"] {
     .card p.rule-note, .card p.rule-source { font-size: 0.82rem; }
     .scan-card p.scan-sub { font-size: 0.8rem; }
 
-    /* Background: keep the calm parts only */
+    /* Only keep the calmer parts of the background on a small screen */
     .hud-beam, .hud-floor, .hud-glow, .hud-radar { display: none; }
 }
 
-/* ---------- Phones: app-style layout (approved mobile design M1–M5) ---------- */
-/* Elements made only for phones; wider screens never show them */
+/* ---------- Phones: app-style layout (the signed-off mobile design, M1–M5) ---------- */
+/* Bits built just for phones; wider screens never see them */
 .m-only, .scan-steps { display: none; }
 
 @media (max-width: 640px) {
@@ -1189,7 +1189,7 @@ html, body, [data-testid="stAppViewContainer"] {
     .m-only { display: block; }
     .hero { display: none; }
 
-    /* Order on phones: app bar and intro, the scan card and its results, then settings, steps, footer */
+    /* On phones the order is: app bar and intro, scan card and results, then settings, steps, footer */
     [data-testid="stMainBlockContainer"] [data-testid="stVerticalBlock"] > :is(.st-key-settings_block, :has(> .st-key-settings_block)) { order: 2; }
     [data-testid="stMainBlockContainer"] [data-testid="stVerticalBlock"] > :has(.steps) { order: 3; }
     [data-testid="stMainBlockContainer"] [data-testid="stVerticalBlock"] > :has(.footer) { order: 4; }
@@ -1210,7 +1210,7 @@ html, body, [data-testid="stAppViewContainer"] {
     .m-stat { flex: none; font-size: 11.5px; padding: 6px 10px; border-radius: 999px; background: var(--card); border: 1px solid var(--line); color: var(--muted); }
     .m-stat strong { color: var(--ink); }
 
-    /* "Scan a leaf" card: this header plus the file uploader below it */
+    /* The "Scan a leaf" card is this header plus the file uploader underneath it */
     .m-scan.m-only {
         display: flex; align-items: center; gap: 16px; padding: 18px 18px 8px; color: #fff;
         border: 1px solid rgba(126, 212, 145, 0.32); border-bottom: 0; border-radius: 20px 20px 0 0;
@@ -1234,7 +1234,7 @@ html, body, [data-testid="stAppViewContainer"] {
     }
     .hint-card { display: none; }
 
-    /* Settings as compact controls: language and crop side by side, location below */
+    /* Tighter settings: language and crop side by side, location underneath */
     .st-key-settings_block { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 0.6rem; row-gap: 0.3rem; }
     .st-key-settings_block::before {
         content: "Before you scan"; grid-column: 1 / -1; font-size: 0.68rem; font-weight: 600; letter-spacing: 0.08em;
@@ -1249,7 +1249,7 @@ html, body, [data-testid="stAppViewContainer"] {
     .st-key-settings_block [data-baseweb="select"] > div,
     .st-key-settings_block [data-baseweb="input"] { border-radius: 999px; min-height: 44px; }
 
-    /* Run button pinned to the bottom of the screen */
+    /* Pin the Run button to the bottom of the screen so it's always in thumb reach */
     .st-key-run_analysis {
         position: fixed; left: 0; right: 0; bottom: 0; z-index: 60;
         padding: 10px 16px calc(14px + env(safe-area-inset-bottom));
@@ -1262,7 +1262,7 @@ html, body, [data-testid="stAppViewContainer"] {
         box-shadow: 0 8px 24px rgba(46, 160, 74, 0.35);
     }
 
-    /* Analysing: one card plus the step checklist (the spinner line would repeat it) */
+    /* While analysing, show one card and the checklist; the spinner text would just repeat it */
     .block-container:has(.scan-card) [data-testid="stSpinner"] { display: none; }
     .scan-card { flex-direction: column; text-align: center; padding: 20px 16px; border-radius: 20px; }
     .scan-card .leaf3d { width: 116px; }
@@ -1277,7 +1277,7 @@ html, body, [data-testid="stAppViewContainer"] {
     .scan-steps li.active .scan-step-mark::after { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--leaf-600); animation: hero-pulse 1.8s ease-out infinite; }
     .scan-steps li.todo .scan-step-mark { border: 2px solid var(--line); }
 
-    /* Safety card: the dose stands out, the other facts are tidy rows */
+    /* On the safety card the dose stands out and the other facts sit in neat rows */
     .facts { display: block; margin: 0.5rem 0; }
     .fact { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; background: none; border-radius: 0; padding: 0.6rem 0; border-bottom: 1px solid var(--line); }
     .fact p.fact-label { font-size: 0.78rem; font-weight: 500; letter-spacing: 0; text-transform: none; }
@@ -1286,7 +1286,8 @@ html, body, [data-testid="stAppViewContainer"] {
     .fact.fact-dose p.fact-label { color: var(--leaf-700); font-size: 0.65rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
     .fact.fact-dose p.fact-value { text-align: left; font-size: 1.15rem; font-weight: 700; margin-top: 0.15rem; }
 
-    /* Advice: readable text, small section labels, a pill "listen" button, large feedback choices */
+    /* The advice: easy-to-read text, small section labels, a pill-shaped "listen" button and
+       big feedback choices that are easy to tap */
     .st-key-advisory_report { padding: 1rem; border-radius: 18px; }
     .st-key-advisory_report h1, .st-key-advisory_report h2, .st-key-advisory_report h3 {
         font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--leaf-700); border: 0; padding: 0; margin: 1rem 0 0.25rem;
@@ -1303,41 +1304,41 @@ html, body, [data-testid="stAppViewContainer"] {
         border: 1px solid var(--line); background: var(--card); justify-content: center; text-align: center;
         display: flex; align-items: center;
     }
-    [data-testid="stRadioOption"] > div > div:first-child { display: none; }   /* the round dot */
+    [data-testid="stRadioOption"] > div > div:first-child { display: none; }   /* hide the radio dot */
     [data-testid="stRadioOption"] p { font-size: 0.85rem; }
     [data-testid="stRadioOption"]:has(input:checked) { background: var(--leaf-100); border-color: var(--leaf-600); }
 
-    /* Settings labels: undo the markdown block's negative bottom margin, which made them overlap */
+    /* The markdown block's negative bottom margin made the settings labels overlap, so undo it */
     .st-key-settings_block [data-testid="stMarkdownContainer"] { margin-bottom: 0; }
 
-    /* Under the photo: only the (pinned) Run button remains of that column, so no empty gap */
+    /* All that's left of the column under the photo is the pinned Run button, so close the gap */
     [data-testid="stColumn"]:has(.st-key-run_analysis) [data-testid="stElementContainer"]:not(.st-key-run_analysis) { display: none; }
 
-    /* Once a result is on screen the Run button goes back into the page instead of covering it */
+    /* Once there's a result, the Run button drops back into the page so it doesn't cover it */
     .block-container:has(.card) .st-key-run_analysis {
         position: static; padding: 0; background: none; border: 0; -webkit-backdrop-filter: none; backdrop-filter: none;
     }
 
     /* ---- Steady scrolling ---- */
-    /* Streamlit scrolls inside stMain, not the document. Without this, reaching the top or bottom
-       hands the swipe to the browser, which drags and bounces the whole app. */
+    /* Streamlit scrolls inside stMain, not the document. Without this, hitting the top or bottom
+       passes the swipe to the browser, and the whole app gets dragged around and bounces. */
     html, body, [data-testid="stMain"] { overscroll-behavior: none; }
 
-    /* Solid bars: blurring what scrolls underneath stutters on phones */
+    /* Solid bars here, because blurring whatever scrolls underneath makes phones stutter */
     [data-testid="stHeader"], .st-key-run_analysis { background: var(--page); -webkit-backdrop-filter: none; backdrop-filter: none; }
 
-    /* Stats wrap onto two rows instead of sliding sideways inside a page that scrolls up and down */
+    /* Let the stats wrap onto two rows. A sideways scroller inside a page that scrolls up and down is fiddly */
     .m-stats { flex-wrap: wrap; overflow: visible; }
     .m-stat { flex: 1 1 auto; text-align: center; }
 
-    /* Room at the bottom only while the pinned Run button is there to cover it */
+    /* Leave space at the bottom only while the pinned Run button is there */
     .block-container { padding-bottom: calc(1.5rem + env(safe-area-inset-bottom)); }
     .block-container:has(.st-key-run_analysis):not(:has(.card)) { padding-bottom: calc(6.5rem + env(safe-area-inset-bottom)); }
     .footer { margin-top: 1.25rem; }
-    /* The background's rotating questions sit at the bottom of the screen, where page text now scrolls over them */
+    /* Hide the rotating questions. On phones they sit at the bottom of the screen with page text scrolling over them */
     .hud-foot { display: none; }
 
-    /* ---- Uploaded photo: a small preview row, not a full-width picture ---- */
+    /* ---- Show the uploaded photo as a small preview row, not a full-width picture ---- */
     [data-testid="stHorizontalBlock"]:has(.st-key-run_analysis) { gap: 0; }
     [data-testid="stMainBlockContainer"] [data-testid="stImageContainer"] {
         display: flex; flex-direction: row; align-items: center; gap: 12px; width: 100%; box-sizing: border-box;

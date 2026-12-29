@@ -1,9 +1,9 @@
-"""End-to-end safety behaviour tests (no model, network or API key needed).
+"""End-to-end tests of the safety behaviour. They don't need the model, the network or an API key.
 
 Run from the project folder:  python -m pytest tests -q
 
-Each test is one row of the behaviour matrix in the evaluation chapter: given an input
-situation, the system must take the expected safe action.
+Each test is one row of the behaviour matrix in the evaluation chapter: we set up a situation
+and check the system does the safe thing.
 """
 import json
 import sys
@@ -78,7 +78,7 @@ def test_temperature_scaling_recovers_known_temperature():
     rng = np.random.default_rng(0)
     true_logits = rng.normal(size=(4000, 5)) * 3
     labels = np.array([rng.choice(5, p=p) for p in softmax(true_logits)])
-    t = fit_temperature(true_logits * 2.5, labels)  # model is over-confident by a factor 2.5
+    t = fit_temperature(true_logits * 2.5, labels)  # pretend the model is 2.5x too confident
     assert 2.2 < t < 2.8
 
 

@@ -1,27 +1,27 @@
 from pathlib import Path
 import csv
 
-# Dataset location
+# Where the processed dataset lives
 DATASET = Path("data/processed")
 
-# Supported image formats
+# File types we count as images
 EXTENSIONS = {".jpg", ".jpeg", ".png", ".bmp", ".webp", ".tif", ".tiff"}
 
-# Find dataset folders
+# The split folders we expect to find
 splits = {
     "Train": DATASET / "train",
     "Val": DATASET / "val",
     "Test": DATASET / "test"
 }
 
-# Support alternative validation folder names
+# Some versions of the dataset call it 'valid' or 'validation' instead of 'val'
 if not splits["Val"].exists():
     for name in ("valid", "validation"):
         if (DATASET / name).exists():
             splits["Val"] = DATASET / name
             break
 
-# Collect all class names
+# Gather every class name that shows up in any split
 classes = set()
 
 for folder in splits.values():
@@ -34,7 +34,7 @@ for folder in splits.values():
 if not classes:
     raise SystemExit("No class folders found inside dataset/")
 
-# Count images for each class
+# Count the images per class in each split
 results = []
 
 for name in sorted(classes):
@@ -52,7 +52,7 @@ for name in sorted(classes):
 
     results.append(row)
 
-# Display class distribution
+# Print the per-class table
 print("\nCLASS DISTRIBUTION")
 print(f"{'Class':<48} {'Train':>10} {'Val':>10} {'Test':>14}")
 print("-" * 86)
@@ -67,7 +67,7 @@ for row in results:
 
 print("-" * 86)
 
-# Print dataset totals
+# And the total for each split
 for split, folder in splits.items():
     if folder.exists():
         total = sum(
@@ -80,7 +80,7 @@ for split, folder in splits.items():
 
 print(f"Total classes: {len(results)}")
 
-# Export results to CSV
+# Save the same numbers to a CSV for the report
 with open("reports/tables/class_distribution.csv", "w", newline="") as file:
     writer = csv.DictWriter(
         file, fieldnames=["Class", "Train", "Val", "Test"]

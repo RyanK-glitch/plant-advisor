@@ -2,14 +2,15 @@ import re
 
 
 class AgriculturalRuleEngine:
-    """Deterministic safety layer for verified India-focused treatment rules."""
+    """The fixed safety layer. Every treatment here was checked by hand against Indian
+    PPQS/CIBRC sources, and nothing the LLM says can add to it or change it."""
 
     APPROVED = "APPROVED"
     WARNING = "WARNING"
     REJECTED = "REJECTED"
 
     def __init__(self):
-        # Rules audited against PPQS/CIBRC sources on 22 September 2026
+        # Last checked against the PPQS/CIBRC sources on 22 September 2026
         self.rules = {
             "maize_common_rust": self._rule(
                 "Azoxystrobin 18.2% + Cyproconazole 7.3% SC",
@@ -79,7 +80,7 @@ class AgriculturalRuleEngine:
             )
         }
 
-        # Application timing copied from the corresponding audited records
+        # When to apply, copied over from the matching audited records
         timings = {
             "maize_common_rust": "Preventive or at first appearance; repeat after 10-15 days if needed",
             "maize_gray_leaf_spot": "Use only after the exact current label is manually confirmed",
@@ -95,7 +96,7 @@ class AgriculturalRuleEngine:
         for disease_key, timing in timings.items():
             self.rules[disease_key]["timing"] = timing
 
-        # Healthy predictions must never trigger pesticide advice
+        # A healthy leaf should never lead to pesticide advice, so these all say NONE
         for crop in ("maize", "potato", "rice", "wheat"):
             self.rules[f"{crop}_healthy"] = self._rule(
                 "NONE", "Not applicable", "0", "Not applicable", "Not applicable",

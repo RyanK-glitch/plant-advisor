@@ -4,7 +4,7 @@ from ultralytics import YOLO
 
 
 def train_crop_model():
-    # Select the best available hardware acceleration
+    # Use the Apple GPU if there is one, then CUDA, and fall back to the CPU
     if torch.backends.mps.is_available():
         device = "mps"
         print("🚀 Using Apple Silicon MPS Acceleration")
@@ -15,59 +15,59 @@ def train_crop_model():
         device = "cpu"
         print("⚠️ Using CPU. Training will be slow")
 
-    # Load the pretrained YOLO11m small classification model
+    # Start from the ImageNet-pretrained YOLO11m classifier rather than random weights
     print("📥 Loading YOLO11m classification model...")
     model = YOLO("models/yolo11m-cls.pt")
 
-    # Start training the plant disease classification model
+    # Train it on our 14 plant disease classes
     print("🏋️ Starting model training...")
 
     results = model.train(
-        data="data/processed",                    # Cleaned, deduplicated 70/15/15 split with train, val and test folders
-        epochs=40,                         # Maximum training cycles; the previous 20-epoch run was still improving when it ended
-        patience=10,                       # Stops training if validation accuracy does not improve for ten epochs
-        imgsz=480,                         # Resizes images to 480 x 480 to preserve smaller disease lesions and rust pustules
-        batch=16,                          # Processes 16 images before each weight update
-        device=device,                     # Uses Apple MPS, NVIDIA CUDA or CPU according to hardware availability
-        workers=4,                         # Uses four parallel workers to load and preprocess the images
+        data="data/processed",                    # the cleaned, deduplicated 70/15/15 split from split_dataset.py
+        epochs=40,                         # upper limit; the old 20-epoch run was still getting better when it stopped
+        patience=10,                       # give up early if val accuracy hasn't improved in 10 epochs
+        imgsz=480,                         # bigger than the usual 224 so small lesions and rust pustules don't get lost
+        batch=16,                          # 16 images per weight update
+        device=device,                     # whatever was picked above
+        workers=4,                         # image loading in parallel so the GPU isn't left waiting
 
-        optimizer="AdamW",                 # Stable optimizer with decoupled weight decay for transfer learning
-        lr0=0.0005,                        # Low initial learning rate for careful fine-tuning of pretrained weights
-        lrf=0.1,                           # Final learning rate will be 10% of the initial learning rate
-        weight_decay=0.0005,               # Penalizes excessively large weights and helps reduce overfitting
-        warmup_epochs=2,                   # Gradually increases the learning rate during the first two epochs
-        cos_lr=True,                       # Uses cosine learning-rate reduction for smoother convergence
-        dropout=0.1,                       # Randomly disables 10% of classifier neurons to reduce overfitting
+        optimizer="AdamW",                 # behaves well when fine-tuning pretrained weights
+        lr0=0.0005,                        # kept low so we nudge the pretrained weights instead of wrecking them
+        lrf=0.1,                           # ends at 10% of lr0
+        weight_decay=0.0005,               # a little regularisation against overfitting
+        warmup_epochs=2,                   # ramp the learning rate up over the first 2 epochs
+        cos_lr=True,                       # then ease it down along a cosine curve
+        dropout=0.1,                       # a bit of dropout in the head, again against overfitting
 
-        degrees=15.0,                      # Randomly rotates images by up to 15 degrees
-        translate=0.05,                    # Randomly shifts images by up to 5% horizontally or vertically
-        scale=0.15,                        # Randomly zooms images in or out by up to 15%
-        fliplr=0.5,                        # Applies horizontal flipping with a 50% probability
-        flipud=0.5,                        # Applies vertical flipping with a 50% probability
-        hsv_h=0.01,                        # Applies small hue changes while preserving disease colours
-        hsv_s=0.30,                        # Changes colour saturation to simulate different camera conditions
-        hsv_v=0.20,                        # Changes image brightness to simulate different lighting conditions
-        auto_augment="randaugment",        # Applies automatic classification-specific image transformations
-        erasing=0.10,                      # Randomly hides small areas to reduce reliance on one particular leaf region
+        degrees=15.0,                      # leaves aren't always photographed straight, so rotate up to 15°
+        translate=0.05,                    # shift up to 5% either way
+        scale=0.15,                        # zoom in or out up to 15%
+        fliplr=0.5,                        # a leaf flipped left-right is still the same disease
+        flipud=0.5,                        # same for upside down
+        hsv_h=0.01,                        # only tiny hue shifts, since colour is how you tell rusts and blights apart
+        hsv_s=0.30,                        # different phone cameras saturate colours differently
+        hsv_v=0.20,                        # and the light in a field changes a lot
+        auto_augment="randaugment",        # extra random transforms on top of the ones above
+        erasing=0.10,                      # blank out small patches so it can't rely on one spot of the leaf
 
-        seed=42,                           # Uses the same random seed to make experiments more reproducible
-        deterministic=True,                # Requests consistent training behaviour for dissertation comparison
-        plots=True,                        # Generates accuracy, loss and confusion-matrix plots
-        save=True,                         # Saves the best and final model weights
-        project="crop_model_runs",         # Main directory used to store training experiments
-        name="yolo11m_staples_480_split70",  # New run name so the earlier model is not overwritten
-        exist_ok=True,                     # Allows the existing experiment directory to be reused
-        verbose=True                       # Displays detailed training information in the terminal
+        seed=42,                           # fixed seed so runs can be compared
+        deterministic=True,                # as repeatable as the hardware allows, for the dissertation comparisons
+        plots=True,                        # accuracy, loss and confusion-matrix plots
+        save=True,                         # keep best.pt and last.pt
+        project="crop_model_runs",         # all runs go under here
+        name="yolo11m_staples_480_split70",  # a new name, so the earlier model doesn't get overwritten
+        exist_ok=True,                     # rerunning reuses the same folder instead of making name2, name3...
+        verbose=True                       # show the full progress in the terminal
     )
 
-    # Get the location of the best-performing model
+    # Where Ultralytics saved the best checkpoint
     best_model_path = Path(model.trainer.save_dir) / "weights" / "best.pt"
 
     print("✅ Training completed successfully!")
     print(f"✅ Training results saved to: {results.save_dir}")
     print(f"✅ Best model saved at: {best_model_path}")
 
-    # Evaluate the best model once on the held-out test set, which training never saw
+    # One final check on the test split. Training never saw it, so this is the honest number.
     print("🧪 Evaluating the best model on the test set...")
     test_model = YOLO(str(best_model_path))
     test_metrics = test_model.val(

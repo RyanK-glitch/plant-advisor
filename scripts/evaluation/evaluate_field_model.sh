@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
-# Full re-evaluation for the field-fine-tuned model, plus old-vs-new comparison.
+# Re-runs every evaluation for the field-fine-tuned model, then compares it with the old one.
 #
-# Run from the project folder with the virtual environment active:
+# Run it from the project folder with the virtual environment switched on:
 #     cd ~/Desktop/"Plant-disease_advisor_india copy"
 #     source .venv/bin/activate
 #     bash scripts/evaluation/evaluate_field_model.sh
 #
-# Writes:
+# What it writes:
 #     reports/reliability_field_ft/      calibration, abstention, unknown-input and field-test results (new model)
 #     reports/model_comparison/          old vs new: accuracy, macro-F1, per-class F1, confusion matrices
 #     models/reliability.json + models/ood_feature_bank.npy   now calibrated for the NEW model
 #     models/reliability_staples.json + models/ood_feature_bank_staples.npy   backup of the old model's settings
-# The old model's results in reports/reliability/ are kept.
+# The old model's results in reports/reliability/ are left where they are.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
@@ -34,7 +34,7 @@ $EXTRACT --images data/processed/test  --name test_lab
 $EXTRACT --images "$FT/test_field"     --name test_field
 $EXTRACT --images data/processed/train --name train_lab   --per-class 120
 $EXTRACT --images "$FT/dataset/train"  --name train_field --exclude lab__,__dup --per-class 150
-# Unknown inputs: other crops (lab style) and rice problems the model was never trained on (field style)
+# Things the model should refuse: other crops (lab photos) and rice problems it never learned (field photos)
 $EXTRACT --images data/raw/PlantVillage/train --name ood_plantvillage_other_crops --ood --per-class 30 --skip-folders Corn,Potato
 $EXTRACT --images "$FT/train_images" --name ood_unseen_rice_problems --ood --per-class 30 --skip-folders blast,brown_spot,normal
 

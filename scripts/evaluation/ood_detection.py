@@ -1,4 +1,4 @@
-"""Unknown-input (out-of-distribution) detection: compare scores, pick a threshold, test the gate.
+"""Unknown-input (out-of-distribution) detection: compare the scores, pick a threshold, then test the gate.
 
 Reads caches written by extract_outputs.py:
     train.npz     feature bank for kNN / Mahalanobis (the training images)
@@ -15,7 +15,7 @@ Outputs (reports/reliability/):
     ood_auroc.png            bar chart of AUROC
     ood_knn_histogram.png    kNN score distributions, ID test vs each OOD set
     gate_outcomes.csv        what the full gate (unknown -> abstain -> answer) does to each set
-and updates models/reliability.json and models/ood_feature_bank.npy for the app.
+It also updates models/reliability.json and models/ood_feature_bank.npy, which the app uses.
 
 Usage:
     python scripts/evaluation/ood_detection.py
@@ -43,7 +43,7 @@ OUT = PROJECT_DIR / "reports/reliability"
 
 
 def load(names):
-    """One cache name, or a comma list that is concatenated (e.g. 'train_lab,train_field')."""
+    """Takes one cache name, or several separated by commas that get stuck together (e.g. 'train_lab,train_field')."""
     parts = [np.load(CACHE / f"{n}.npz") for n in names.split(",")]
     return {"logits": np.concatenate([d["logits"] for d in parts]).astype(np.float64),
             "features": np.concatenate([d["features"] for d in parts]).astype(np.float32),
@@ -133,7 +133,7 @@ def main():
     plt.savefig(OUT / "ood_auroc.png", dpi=200)
     plt.close()
 
-    # Threshold for the app: kNN(k) score that keeps `id_keep` of genuine VAL images
+    # The app's threshold: the kNN(k) score that still lets through `id_keep` of the real VAL images
     gate_knn = knn[args.k]
     knn_threshold = float(np.quantile(gate_knn.score(val["features"]), 1 - args.id_keep))
 
@@ -152,7 +152,7 @@ def main():
     fig.savefig(OUT / "ood_knn_histogram.png", dpi=200)
     plt.close(fig)
 
-    # Full gate: unknown-input check first, then abstention on calibrated confidence
+    # The whole gate, as the app runs it: unknown-input check first, then abstain on calibrated confidence
     def outcomes(name, data, in_dist):
         unknown = gate_knn.score(data["features"]) < knn_threshold
         probs = softmax(data["logits"], temperature)
@@ -166,7 +166,7 @@ def main():
             row["answered_wrong"] = (answered & ~correct).mean()
             row["accuracy_when_answered"] = correct[answered].mean() if answered.any() else np.nan
         else:
-            row["answered_wrong"] = answered.mean()  # any answer to an unknown image is unsafe
+            row["answered_wrong"] = answered.mean()  # answering at all on an unknown image counts as unsafe
         return row
 
     per_test = [] if len(set(test["sets"])) < 2 else [

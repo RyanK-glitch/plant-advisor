@@ -5,15 +5,15 @@ from src.reliability import LogitCapture, ReliabilityGate
 
 
 class InputGuard:
-    """Checks a photo before any advice is given.
+    """Looks the photo over before we give any advice.
 
-    Order of checks (each one stops the advice pipeline):
-        1. UNKNOWN_INPUT  - the image is far from every training image (kNN feature distance),
-                            e.g. another crop, an unseen disease or not a leaf at all
-        2. CROP_MISMATCH  - the selected crop holds less than half of the model's probability
-        3. LOW_CONFIDENCE - calibrated confidence is below the abstention threshold
-    The reliability checks (1 and 3) switch on only when models/reliability.json exists,
-    so the app behaves exactly as before until calibration_abstention.py has been run.
+    The checks run in this order, and failing any one of them stops the advice:
+        1. UNKNOWN_INPUT  - the photo's features are far from every training image (kNN distance),
+                            e.g. a different crop, a disease we never trained on, or not a leaf at all
+        2. CROP_MISMATCH  - the crop the farmer picked gets less than half of the model's probability
+        3. LOW_CONFIDENCE - the calibrated confidence is under the abstention threshold
+    Checks 1 and 3 only switch on once models/reliability.json exists. Until
+    calibration_abstention.py has been run, the app behaves exactly as it did before they existed.
     """
 
     OK = "OK"
@@ -21,7 +21,7 @@ class InputGuard:
     UNKNOWN_INPUT = ReliabilityGate.UNKNOWN_INPUT
     LOW_CONFIDENCE = ReliabilityGate.LOW_CONFIDENCE
 
-    # The selected crop must hold at least half of the model's probability
+    # The farmer's chosen crop needs at least half of the model's probability, otherwise we flag a mismatch
     CROP_MASS_MIN = 0.5
 
     def __init__(self, model, gate="auto", model_path=None):
@@ -58,7 +58,7 @@ class InputGuard:
         if crop and masses.get(crop, 0.0) < self.CROP_MASS_MIN:
             return {**result, "status": self.CROP_MISMATCH, "selected_crop": crop}
 
-        # Restrict the prediction to the selected crop's classes
+        # Zero out the other crops' classes and rescale, so the answer is always one of this crop's diseases
         allowed = self.class_crops == crop if crop else np.ones(len(probs), dtype=bool)
         restricted = np.where(allowed, probs, 0.0)
         restricted = restricted / restricted.sum()

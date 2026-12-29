@@ -1,6 +1,6 @@
-"""Retrieval evaluation for RegulatoryRAG: does the right disease record come back?
+"""Retrieval evaluation for RegulatoryRAG: when we ask about a disease, does its record come back?
 
-Gold labels need no hand labelling: every knowledge-base chunk carries a record_id
+We get the right answers without labelling anything by hand: every knowledge-base chunk carries a record_id
 (ADV-001 ... ADV-014) - PDFs via "Record ID", spreadsheet rows via their record_id column -
 and the PPQS/CIBRC table links each record_id to one disease_key. A retrieved chunk is
 RELEVANT when its record_id is the record of the disease being asked about.
@@ -73,7 +73,7 @@ def main():
     table = pd.read_excel(TABLE, sheet_name="Regulatory_Treatments")
     diseases = table[["record_id", "crop", "condition", "disease_key"]].dropna()
 
-    # How many chunks belong to each record (denominator for recall)
+    # How many chunks each record was split into, which is what recall is measured against
     stored = rag.vector_store.get(include=["metadatas"])["metadatas"]
     per_record = pd.Series([m.get("record_id", "") for m in stored]).value_counts()
     print(f"Chunks in store: {len(stored)}; with a record_id: {int(per_record.drop('', errors='ignore').sum())}")

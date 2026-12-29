@@ -1,7 +1,7 @@
-"""Evaluate a trained YOLO classifier on the held-out test split.
+"""Checks a trained YOLO classifier against the held-out test split.
 
-Reports accuracy, per-class precision/recall/F1, macro and weighted averages,
-a confusion matrix and the list of misclassified images.
+You get accuracy, per-class precision/recall/F1, macro and weighted averages, a confusion
+matrix, and a list of every image it got wrong.
 
 Usage (from the project folder, with the venv active):
     python scripts/evaluation/evaluate_model.py
@@ -25,8 +25,8 @@ IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png", ".bmp", ".webp", ".tif", ".tiff"}
 
 
 def canonical(label):
-    # Same mapping as parse_prediction() in app.py, so raw model labels
-    # such as "corn__maize__common_rust_" match test folders such as "maize_common_rust"
+    # Same clean-up as parse_prediction() in src/labels.py, so a raw model label like
+    # "corn__maize__common_rust_" lines up with a test folder like "maize_common_rust"
     parts = [part for part in re.split(r"_+", label.lower().strip()) if part]
     original_crop = parts.pop(0)
     crop = "maize" if original_crop == "corn" else original_crop
@@ -50,7 +50,7 @@ def main():
     out_dir = PROJECT_DIR / "reports" / f"evaluation_{run_name}"
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    # Collect test images; the folder name is the true class
+    # Gather the test images. Whatever folder an image is in is its true class.
     images, y_true = [], []
     for class_dir in sorted(p for p in test_dir.iterdir() if p.is_dir()):
         for image in sorted(class_dir.iterdir()):
@@ -71,7 +71,7 @@ def main():
 
     labels = sorted(set(y_true) | set(y_pred))
 
-    # Overall and per-class metrics
+    # The overall numbers, then a breakdown per class
     accuracy = accuracy_score(y_true, y_pred)
     report = classification_report(y_true, y_pred, labels=labels, digits=4, zero_division=0)
     report_df = pd.DataFrame(
@@ -82,7 +82,7 @@ def main():
     print(f"\nAccuracy: {accuracy:.4f}\n")
     print(report)
 
-    # Confusion matrix, row-normalised so each row shows recall for that class
+    # Normalise each row of the confusion matrix, so the diagonal reads as that class's recall
     matrix = confusion_matrix(y_true, y_pred, labels=labels)
     normalised = matrix / matrix.sum(axis=1, keepdims=True).clip(min=1)
     pd.DataFrame(matrix, index=labels, columns=labels).to_csv(out_dir / "confusion_matrix.csv")
@@ -102,7 +102,7 @@ def main():
     fig.tight_layout()
     fig.savefig(out_dir / "confusion_matrix.png", dpi=200)
 
-    # Misclassified images, for error analysis in the report
+    # Save every mistake so we can go through them for the error analysis
     errors = pd.DataFrame({"image": images, "true": y_true, "predicted": y_pred})
     errors = errors[errors.true != errors.predicted]
     errors.to_csv(out_dir / "misclassified.csv", index=False)

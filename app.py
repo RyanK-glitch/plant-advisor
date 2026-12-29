@@ -27,7 +27,7 @@ with st.container(key="hud_layer"):
     ui.hud_background()
 ui.sidebar()
 
-# Report languages: display label -> name given to Gemini
+# What the farmer sees in the dropdown, mapped to the plain language name we hand to Gemini
 REPORT_LANGUAGES = {
     "English": "English",
     "हिन्दी (Hindi)": "Hindi",
@@ -44,7 +44,7 @@ REPORT_LANGUAGES = {
 
 @st.cache_resource
 def load_heavy_models():
-    # Resolve best.pt from the project folder, not the terminal's current folder
+    # Look for best.pt relative to this file, so it's found no matter which folder streamlit was started from
     app_dir = Path(__file__).resolve().parent
     configured_path = os.environ.get("YOLO_MODEL_PATH")
     model_path = (
@@ -53,7 +53,8 @@ def load_heavy_models():
         else app_dir / "runs/classify/crop_model_runs/yolo11m_field_ft/weights/best.pt"
     )
 
-    # Never silently use the untrained base model
+    # If the weights are missing, fail loudly. Quietly falling back to the untrained base
+    # model would hand farmers diagnoses that mean nothing.
     if not model_path.is_file():
         raise FileNotFoundError(
             f"Trained model not found at: {model_path}. "
@@ -65,7 +66,7 @@ def load_heavy_models():
 
 
 def get_api_key():
-    # st.secrets raises when no secrets.toml exists, so fall back to the environment
+    # st.secrets throws if there's no secrets.toml at all, so in that case read the environment variable
     try:
         key = st.secrets.get("GEMINI_API_KEY")
     except Exception:
@@ -88,7 +89,8 @@ def report_audio(text, language):
     return read_aloud.synthesize(read_aloud.speakable_text(text), language)
 
 
-# Fragments rerun on their own, so pressing these buttons keeps the report on screen
+# A fragment only reruns itself when its button is pressed. A full rerun would wipe the
+# report the farmer is in the middle of reading.
 @st.fragment
 def read_aloud_section(report_text, language, key):
     if not read_aloud.has_voice(language):
@@ -107,13 +109,13 @@ def read_aloud_section(report_text, language, key):
                        f"the button again. ({type(error).__name__})")
             return
 
-    # Kept in session state so the player stays after other buttons are pressed
+    # The audio lives in session state, so the player doesn't vanish when another button is pressed
     st.caption("🔊 Press ▶ to listen if it does not start by itself.")
     st.audio(st.session_state[audio_key], format="audio/mpeg", autoplay=True)
 
 
 class ReportSkipped(Exception):
-    """The advisory report cannot be written, but the rest of the page still runs."""
+    """We couldn't write the report, but the diagnosis and safety card above it still show."""
 
 
 FEEDBACK_ANSWERS = {
@@ -140,7 +142,8 @@ def feedback_section(prediction, image, image_id, selected_crop, place_label, la
 
     correct_key = None
     if verdict == feedback.WRONG:
-        # Same-crop diseases first, since a wrong crop is less likely than a wrong disease
+        # Put this crop's other diseases at the top. When the model is wrong it has usually
+        # mixed up two diseases, not two crops.
         crop = prediction["crop"]
         options = sorted(
             {key for _, key in guard.class_keys} - {prediction["disease_key"]},
@@ -183,11 +186,11 @@ except FileNotFoundError as error:
 
 rule_engine = AgriculturalRuleEngine()
 
-ui.mobile_header()   # phones only: app bar and short intro instead of the hero
+ui.mobile_header()   # only shows on phones, where it takes the place of the big hero
 ui.hero(f"YOLO11m ({loaded_model_path.name})")
 ui.steps()
 
-# Settings in one container: on phones the stylesheet shows them after the upload card
+# All the settings sit in one container so the stylesheet can move them below the upload card on phones
 with st.container(key="settings_block"):
     ui.section_title("🌐 Report language")
     language_label = st.selectbox(
@@ -224,7 +227,7 @@ with st.container(key="settings_block"):
                 label_visibility="collapsed"
             )]
 
-ui.mobile_scan_header()   # phones only: the "Scan a leaf" card around the uploader
+ui.mobile_scan_header()   # phones only: wraps the uploader in the green "Scan a leaf" card
 ui.section_title("📷 Upload a leaf image")
 uploaded_file = st.file_uploader(
     "Choose a leaf image", type=["jpg", "jpeg", "png"], label_visibility="collapsed"
@@ -244,7 +247,8 @@ else:
 
     if run_analysis:
         with st.spinner("Analyzing the image and retrieving verified evidence..."):
-            # Classify the image, blocking advice when it does not match the selected crop
+            # Classify the leaf first. If it doesn't look like the crop the farmer picked,
+            # we stop here and give no advice at all.
             with ui.analysis_scan("Scanning the leaf",
                                   "YOLO11m is classifying the disease and checking the photo.",
                                   step=0, language=report_language):
@@ -262,7 +266,7 @@ else:
                 st.stop()
 
             if check["status"] == guard.LOW_CONFIDENCE:
-                # Calibrated confidence below the abstention threshold: no treatment advice
+                # Once calibrated, the model isn't sure enough, so we hold back treatment advice instead of guessing
                 ui.low_confidence_card(
                     check["crop"], check["disease_key"], check["confidence"],
                     check["threshold"], check["alternatives"]
@@ -275,7 +279,7 @@ else:
             crop, disease_key = check["crop"], check["disease_key"]
             ui.diagnosis_card(crop, disease_key, predicted_class, confidence)
 
-            # Retrieve exact regulatory records and supporting disease evidence
+            # Pull the regulatory records for this exact disease, plus some background evidence about it
             query = (
                 f"{crop} {disease_key.replace('_', ' ')} symptoms management "
                 "verified chemical dose water timing PHI re-entry PPQS CIBRC"
@@ -288,18 +292,19 @@ else:
             with st.expander("📚 View retrieved RAG evidence"):
                 st.info(context or "No matching RAG evidence was retrieved.")
 
-            # Apply deterministic regulatory safety rules
+            # The rule engine has the last word on chemicals. It's a fixed lookup table, so
+            # nothing the LLM writes later can change what it approves.
             rule = rule_engine.evaluate(crop, disease_key)
             ui.section_title("🛡️ Regulatory safety check")
             ui.rule_card(rule, rule_engine.APPROVED, rule_engine.WARNING)
 
-            # Indicative weather risk: affects timing advice only, never the chemical or dose
+            # Weather is only a rough guide. It can shift when to spray, but never which chemical or how much.
             weather_summary = ""
             if place:
                 try:
                     hours = get_forecast(place["latitude"], place["longitude"])
                     if disease_key.endswith("_healthy"):
-                        # Healthy leaf: show the outlook for every disease of this crop
+                        # The leaf looks healthy, so show the outlook for every disease this crop can get
                         risk_keys = [key for key in rule_engine.rules
                                      if key.startswith(f"{crop}_") and not key.endswith("_healthy")]
                     else:
@@ -318,14 +323,14 @@ else:
                             "so the advisory below does not use it.")
 
             try:
-                # Generate only when evidence was retrieved
+                # No evidence, no report. Better to say nothing than let Gemini fill the gaps itself.
                 if not context:
                     raise ReportSkipped("A grounded report cannot be generated without matching RAG evidence.")
                 api_key = get_api_key()
                 if not api_key:
                     raise ReportSkipped("⚠️ GEMINI_API_KEY was not found.")
 
-                # RAG provides the facts; Gemini explains them as practical farmer guidance
+                # RAG supplies the facts and Gemini turns them into advice a farmer can act on
                 prompt = build_report_prompt(
                     predicted_class, confidence, context, rule, weather_summary, report_language
                 )
@@ -351,7 +356,7 @@ else:
             except Exception as error:
                 st.error(f"⚠️ Error connecting to Gemini API: {error}")
 
-        # Asked even when the report failed, because the diagnosis is what is being judged
+        # Ask even if the report failed. The question is about the diagnosis, not the report.
         feedback_section(
             {key: check[key] for key in ("label", "crop", "disease_key", "confidence")},
             image, image_id, selected_crop, place["label"] if place else None,

@@ -8,7 +8,7 @@ if __name__ == '__main__':
     print("Initializing Imagelab for your dataset...")
     start_time = time.time()
 
-    # Initialize and find issues
+    # Let CleanVision scan the dataset for problems
     imagelab = Imagelab(data_path=dataset_path)
     print("Finding issues...")
     imagelab.find_issues(n_jobs=1)
@@ -16,12 +16,12 @@ if __name__ == '__main__':
     elapsed = time.time() - start_time
     print(f"Analysis finished in {elapsed:.2f} seconds!")
 
-    # 1. Save the full issues table to a CSV file
+    # 1. Keep a CSV of everything it found, so there's a record of what got removed
     csv_output_path = "reports/tables/dataset_issues_report.csv"
     imagelab.issues.to_csv(csv_output_path)
     print(f"Full report saved to {csv_output_path}")
 
-    # 2. Automatically clean exact duplicates and blurry images
+    # 2. Delete the exact duplicates and the blurry images
     df = imagelab.issues
     duplicates_to_drop = df[df['is_exact_duplicates_issue'] == True].index
     blurry_to_drop = df[df['is_blurry_issue'] == True].index

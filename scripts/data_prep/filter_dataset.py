@@ -3,7 +3,8 @@ import shutil
 import random
 
 def filter_and_organize_dataset(target_root="data/processed", split_ratio=0.8):
-    # 🧹 Clear out old dataset folder to prevent mixing with unwanted crops (like apple/tomato)
+    # Wipe the old output first. Otherwise leftovers from crops we don't use (apple, tomato, ...)
+    # end up mixed in.
     if os.path.exists(target_root):
         print(f"🧹 Clearing old '{target_root}' directory...")
         shutil.rmtree(target_root)
@@ -14,7 +15,7 @@ def filter_and_organize_dataset(target_root="data/processed", split_ratio=0.8):
     valid_extensions = (".jpg", ".jpeg", ".png", ".JPG", ".JPEG", ".PNG")
 
     # ==========================================
-    # 1. PLANTVILLAGE CLASSES (Pre-split: Potato & Maize/Corn)
+    # 1. PlantVillage: potato and maize (corn), which already come split into train/val
     # ==========================================
     plantvillage_classes = {
         "Potato": [
@@ -42,7 +43,7 @@ def filter_and_organize_dataset(target_root="data/processed", split_ratio=0.8):
             for crop, classes in plantvillage_classes.items():
                 for class_name in classes:
                     src_class_path = os.path.join(src_split_dir, class_name)
-                    # Normalize folder name for YOLO classification
+                    # Turn PlantVillage's folder names into plain snake_case class names
                     clean_name = class_name.lower().replace("___", "_").replace("(", "").replace(")", "").replace(" ", "_")
                     dst_class_path = os.path.join(dst_split_dir, clean_name)
                     
@@ -56,25 +57,25 @@ def filter_and_organize_dataset(target_root="data/processed", split_ratio=0.8):
                         print(f"  ⚠️ Warning: Folder '{class_name}' not found in PlantVillage {split} set.")
 
     # ==========================================
-    # 2. INDIAN CROPS CLASSES (Raw folders: Rice & Wheat requiring 80/20 split)
+    # 2. Indian crops: rice and wheat. These are raw folders, so we split them 80/20 ourselves
     # ==========================================
     indian_crops_source = "data/raw/IndianCrops"
     if os.path.exists(indian_crops_source):
         print("\n🌾 Processing IndianCrops_Raw (Raw 80/20 split)...")
         
-        # Scan subfolders under IndianCrops_Raw
+        # One subfolder per crop inside IndianCrops
         for crop_folder in os.listdir(indian_crops_source):
             crop_path = os.path.join(indian_crops_source, crop_folder)
             if not os.path.isdir(crop_path):
                 continue
                 
-            # Filter strictly for Rice and Wheat (Potato/Maize handled by PlantVillage or included if present)
+            # Only rice and wheat come from here; potato and maize already came from PlantVillage
             crop_lower = crop_folder.lower()
             if not any(target in crop_lower for target in ["rice", "wheat", "potato", "corn", "maize"]):
                 print(f"  ⏩ Skipping non-target folder: {crop_folder}")
                 continue
                 
-            # Loop through disease subfolders within the crop folder
+            # Each crop folder has one subfolder per disease
             disease_subfolders = [d for d in os.listdir(crop_path) if os.path.isdir(os.path.join(crop_path, d))]
             for disease in disease_subfolders:
                 disease_src = os.path.join(crop_path, disease)

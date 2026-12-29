@@ -1,13 +1,16 @@
-/* 3D leaf and card motion for the Streamlit page (presentation only).
+/* The 3D leaf and the card motion on the Streamlit page. This is all looks; nothing here
+ * affects the diagnosis.
  *
- * Mount points are plain HTML written by src/ui_components.py: a div.leaf3d with
- * data-leaf3d="hero" or "scan" that contains an img.leaf3d-poster. The poster image is the fallback.
- * (No tag-like text in this file: Streamlit's sanitiser drops any script that contains some.) When the browser can animate, three.js and
- * static/3d/leaf.glb are loaded after the page has loaded and a WebGL leaf replaces the
- * poster. Nothing loads, and the poster stays, when the user prefers reduced motion,
- * WebGL is unavailable, Save-Data is on or the device looks low-powered.
+ * src/ui_components.py writes the mount points as plain HTML: a div.leaf3d with
+ * data-leaf3d="hero" or "scan", holding an img.leaf3d-poster that acts as the fallback.
+ * Careful: don't put anything that looks like a tag in this file, even in a comment. Streamlit's
+ * sanitiser throws the whole script away if it finds one.
  *
- * Streamlit re-runs this script on reruns, so everything is set up once on window.
+ * If the browser can handle it, three.js and static/3d/leaf.glb are loaded once the page is up,
+ * and a WebGL leaf takes the poster's place. If the visitor prefers reduced motion, there's no
+ * WebGL, Save-Data is on or the device looks underpowered, nothing loads and the poster stays.
+ *
+ * Streamlit runs this script again on every rerun, so the real setup happens once and is kept on window.
  */
 (function () {
     if (window.__leafMotion) {
@@ -35,11 +38,11 @@
     })();
 
     /* ---------- Dark mode by default ----------
-     * Streamlit keeps the visitor's Light / Dark / System choice in localStorage under
-     * "stActiveTheme-(page path)-v2" (Streamlit 1.66) and otherwise follows the device. On a first visit
-     * (Streamlit itself saves "System" as soon as the page loads), save "Dark" and reload once so
-     * Streamlit starts in dark. This happens only once per browser: a later choice in Settings,
-     * including System, is never overridden. */
+     * Streamlit stores the visitor's Light / Dark / System choice in localStorage under
+     * "stActiveTheme-(page path)-v2" (as of Streamlit 1.66), and follows the device if there is none.
+     * On a first visit (Streamlit saves "System" the moment the page loads) we save "Dark" and
+     * reload once so the app opens dark. That only happens once per browser. Whatever the visitor
+     * picks in Settings after that, System included, we leave alone. */
     try {
         var themeKey = "stActiveTheme-" + window.location.pathname + "-v2";
         var saved = localStorage.getItem(themeKey);
@@ -48,11 +51,12 @@
             localStorage.setItem(themeKey, JSON.stringify("Dark"));
             if (!window.matchMedia("(prefers-color-scheme: dark)").matches) window.location.reload();
         }
-    } catch (error) { /* storage blocked: Streamlit follows the device setting */ }
+    } catch (error) { /* storage is blocked, so Streamlit just follows the device setting */ }
 
     /* ---------- Follow the active Streamlit theme ----------
-     * Custom cards switch colours with html.theme-dark / html.theme-light, read from the background
-     * Streamlit paints, so they change the moment the visitor switches theme. */
+     * Our own cards change colour through html.theme-dark / html.theme-light. We work out which
+     * one applies from the background colour Streamlit paints, so they flip the moment the visitor
+     * switches theme. */
     function syncTheme() {
         var app = document.querySelector('[data-testid="stApp"]');
         if (!app) return;
@@ -65,8 +69,8 @@
     syncTheme();
     setInterval(syncTheme, 700);
 
-    /* Phone app bar: the light / dark button saves the opposite of the current theme the way
-     * Streamlit's Settings menu does, then reloads so Streamlit's own widgets switch too. */
+    /* The light / dark button in the phone app bar saves the opposite theme the same way
+     * Streamlit's Settings menu would, then reloads so Streamlit's own widgets switch as well. */
     document.addEventListener("click", function (event) {
         var button = event.target.closest ? event.target.closest(".m-theme") : null;
         if (!button) return;
@@ -94,7 +98,7 @@
     }
     syncRootClass();
 
-    /* ---------- Lazy loading of three.js and the model (once) ---------- */
+    /* ---------- Load three.js and the model only when needed, and only once ---------- */
     var library = null;
     function loadLibrary() {
         if (!library) {
@@ -139,9 +143,9 @@
         rim.position.set(-3, 1, -2);
         scene.add(rim);
 
-        // Leaf: glTF is Y-up with the blade along -Z; stand it up, facing the camera
+        // glTF is Y-up with the blade pointing along -Z, so stand the leaf up to face the camera
         var leaf = lib.gltf.scene.clone(true);
-        var frame = new THREE.Group();          // leaf orientation; the scan line lives in it too
+        var frame = new THREE.Group();          // holds the leaf's orientation; the scan line goes in here too
         frame.add(leaf);
         frame.rotation.set(Math.PI / 2, 0, 0);
         var box = new THREE.Box3().setFromObject(frame);
@@ -165,7 +169,7 @@
             mixer.clipAction(clip).setEffectiveTimeScale(isScan ? 1.6 : 1).play();
         });
 
-        // Scan line: a soft glowing band that sweeps along the blade (a nod to the image model)
+        // A soft glowing band that sweeps along the blade, as if the image model were reading it
         var scanMaterial = new THREE.ShaderMaterial({
             transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
             uniforms: { uStrength: { value: 0 } },
@@ -179,7 +183,7 @@
         scanLine.rotation.x = -Math.PI / 2;     // lies across the blade inside the leaf frame
         frame.add(scanLine);
 
-        // Hero only: a few drifting spores for depth
+        // Hero only: a few spores drifting about to give some depth
         var spores = null;
         if (!isScan) {
             var count = 36, positions = new Float32Array(count * 3);
@@ -196,7 +200,7 @@
             scene.add(spores);
         }
 
-        // Scan only: a turning ring under the leaf
+        // Scan card only: a slowly turning ring under the leaf
         var ring = null;
         if (isScan) {
             ring = new THREE.Mesh(
@@ -258,7 +262,7 @@
                 spores.position.y = (t * radius * 0.02) % (radius * 0.4) - radius * 0.2;
             }
 
-            // Sweep base -> tip; the hero sweeps every 7 s, the scan state continuously
+            // Sweep from base to tip. The hero does it every 7 s; while scanning it never stops
             var period = isScan ? 1.6 : 7.0, sweep = isScan ? 1.6 : 2.2;
             var phase = (t % period) / sweep;
             scanLine.visible = phase <= 1;
@@ -312,14 +316,14 @@
         var r = card.getBoundingClientRect();
         var x = (event.clientX - r.left) / r.width - 0.5;
         var y = (event.clientY - r.top) / r.height - 0.5;
-        var strength = r.height > 260 ? 1.5 : 3;   // tall cards tilt less, so text stays steady
+        var strength = r.height > 260 ? 1.5 : 3;   // tall cards tilt less, otherwise the text gets hard to read
         card.style.setProperty("--tilt-x", (-y * strength).toFixed(2) + "deg");
         card.style.setProperty("--tilt-y", (x * strength).toFixed(2) + "deg");
         card.classList.add("is-tilting");
     }, { passive: true });
     document.addEventListener("pointerleave", function () { if (tilted) resetTilt(tilted); });
 
-    /* ---------- Start after the page has loaded, and watch for new mount points ---------- */
+    /* ---------- Wait for the page to load, then keep an eye out for new mount points ---------- */
     function start() {
         scanDom();
         new MutationObserver(function (records) {

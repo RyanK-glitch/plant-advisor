@@ -1,12 +1,12 @@
-"""Old model vs field-fine-tuned model on the same test images.
+"""Puts the old model and the field-fine-tuned model side by side on the same test images.
 
-Compares accuracy and macro-F1 (with stratified bootstrap 95% CIs), per-class F1 and
+It compares accuracy and macro-F1 (with stratified bootstrap 95% CIs), per-class F1 and the
 confusion matrices on two test sets:
     lab test    - data/processed/test (1,779 lab images; neither model trained on them)
     field test  - plant-field-training/test_field (847 field photos; neither model trained on them)
 
-Reads caches written by extract_outputs.py (raw predictions, no calibration, so this
-measures the models themselves):
+It reads the caches from extract_outputs.py. These are raw predictions with no calibration, so
+what you see is the models themselves:
     old model: reports/reliability/cache/test.npz and test_field.npz
     new model: reports/reliability_field_ft/cache/test_lab.npz and test_field.npz
 
@@ -83,7 +83,7 @@ def main():
     print()
     print(per_class.round(3).to_string(index=False))
 
-    # 2 x 2 grid of row-normalised confusion matrices
+    # A 2 x 2 grid of confusion matrices (model x test set), each row normalised
     fig, axes = plt.subplots(2, 2, figsize=(16, 14))
     for ax, key in zip(axes.flat, [("Old model", "Lab test"), ("New model", "Lab test"),
                                    ("Old model", "Field test"), ("New model", "Field test")]):

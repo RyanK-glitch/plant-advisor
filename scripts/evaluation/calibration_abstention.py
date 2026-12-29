@@ -10,7 +10,7 @@ Outputs (reports/reliability/):
     risk_coverage.png                selective risk vs coverage (auto-detect and crop-selected modes)
     abstention_thresholds.csv        thresholds chosen on val for each target risk, applied to test
     abstention_per_class.csv         how often each class is withheld at the chosen threshold
-and updates models/reliability.json, which the app reads at start-up.
+It also updates models/reliability.json, which the app reads when it starts.
 
 Usage:
     python scripts/evaluation/calibration_abstention.py
@@ -39,7 +39,7 @@ TARGETS = (0.005, 0.01, 0.02, 0.03)
 
 
 def load(names):
-    """One cache name, or a comma list that is concatenated (e.g. 'val_lab,val_field')."""
+    """Takes one cache name, or several separated by commas that get stuck together (e.g. 'val_lab,val_field')."""
     parts = [np.load(CACHE / f"{n}.npz") for n in names.split(",")]
     logits = np.concatenate([d["logits"] for d in parts]).astype(np.float64)
     labels = np.concatenate([d["labels"] for d in parts])
@@ -48,7 +48,7 @@ def load(names):
 
 
 def crop_restricted(probs, labels, keys):
-    """Simulate a farmer who selects the correct crop: keep that crop's classes and renormalise."""
+    """Pretends the farmer picked the right crop: keep only that crop's classes and renormalise."""
     crops = np.array([key.split("_")[0] for key in keys])
     mask = crops[None, :] == crops[labels][:, None]
     restricted = np.where(mask, probs, 0.0)
@@ -64,7 +64,7 @@ def reliability_plot(raw, cal, temperature, path):
         acc = np.array([b["accuracy"] for b in bins])
         conf = np.array([b["confidence"] for b in bins])
         ax.bar(centres, acc, width=width * 0.95, color="#2a9d8f", edgecolor="white", label="Accuracy in bin")
-        # Gap drawn between accuracy and mean confidence, whichever is higher
+        # Shade the gap between accuracy and mean confidence, whichever way round it goes
         ax.bar(centres, np.abs(conf - acc), bottom=np.minimum(acc, conf), width=width * 0.95,
                facecolor="none", edgecolor="#e76f51", hatch="///", lw=0.8, label="Gap to mean confidence")
         for x, a, c, b in zip(centres, acc, conf, bins):
@@ -173,7 +173,7 @@ def main():
     plt.close(fig)
     pd.DataFrame(aurc_rows).to_csv(OUT / "risk_coverage_aurc.csv", index=False)
 
-    # Per-class abstention at the chosen auto-detect threshold
+    # Which classes get held back most often at the chosen auto-detect threshold
     conf, correct = modes["auto-detect"]["test"]
     keep = conf >= chosen["auto-detect"]
     per_class = pd.DataFrame({
@@ -183,7 +183,7 @@ def main():
     per_class["abstention_rate"] = per_class.abstained / per_class.images
     per_class.to_csv(OUT / "abstention_per_class.csv")
 
-    # Chosen threshold on each test set separately (e.g. lab vs field photos)
+    # How the chosen threshold does on each test set on its own (lab vs field photos, say)
     by_set = []
     for name in dict.fromkeys(test_sets):
         m = test_sets == name
@@ -196,7 +196,7 @@ def main():
     # 3. Save the runtime configuration ---------------------------------------------------
     config = json.loads(DEFAULT_CONFIG.read_text()) if DEFAULT_CONFIG.is_file() else {}
     if args.model and config.get("model") != args.model:
-        config = {"model": args.model}  # settings of another model must not be mixed in
+        config = {"model": args.model}  # start fresh so another model's settings don't sneak in
     config.update({
         "created": date.today().isoformat(),
         "temperature": round(temperature, 6),

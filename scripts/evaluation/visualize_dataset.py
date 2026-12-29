@@ -1,14 +1,14 @@
 import os
 import matplotlib.pyplot as plt
 
-# Training and validation dataset folders
+# The two splits we're comparing
 train_dir = "data/processed/train"
 val_dir = "data/processed/val"
 
-# Folder where evaluation results will be saved
+# Where the chart gets saved
 output_dir = "reports/figures"
 
-# Supported image file formats
+# Anything with one of these extensions counts as an image
 image_extensions = (
     ".jpg",
     ".jpeg",
@@ -19,58 +19,56 @@ image_extensions = (
 
 
 def count_images(folder_path):
-    # Store the number of images found for each class
+    # class name -> number of images
     class_counts = {}
 
-    # Check whether the dataset folder exists
+    # A missing split just gives empty counts rather than crashing
     if not os.path.exists(folder_path):
         print(f"❌ Folder not found: {folder_path}")
         return class_counts
 
-    # Go through each class folder
+    # Each class has its own folder
     for class_name in sorted(os.listdir(folder_path)):
         class_path = os.path.join(folder_path, class_name)
 
-        # Ignore anything that is not a folder
+        # skip stray files like .DS_Store
         if not os.path.isdir(class_path):
             continue
 
-        # Count only supported image files
+        # Only count real images, not whatever else ended up in there
         image_count = len([
             file_name
             for file_name in os.listdir(class_path)
             if file_name.lower().endswith(image_extensions)
         ])
 
-        # Save the image count for this class
         class_counts[class_name] = image_count
 
     return class_counts
 
 
-# Create the evaluation folder if it does not exist
+# Make the output folder if it isn't there yet
 os.makedirs(output_dir, exist_ok=True)
 
 print("📊 Analyzing dataset distribution...")
 
-# Count images in the training dataset
+# Count both splits
 train_counts = count_images(train_dir)
 
-# Count images in the validation dataset
 val_counts = count_images(val_dir)
 
-# Combine all class names from train and validation folders
+# Take the union, in case a class is only in one of the splits
 classes = sorted(
     set(train_counts.keys()) |
     set(val_counts.keys())
 )
 
-# Stop if no classes were found
+# Nothing found at all, so there's nothing to plot
 if not classes:
     print("❌ No dataset classes were found.")
     exit()
 
-# Prepare image counts for plotting
+# Line the counts up with the class order, using 0 where a split has no folder for that class
 train_values = [
     train_counts.get(class_name, 0)
     for class_name in classes
@@ -81,12 +79,12 @@ val_values = [
     for class_name in classes
 ]
 
-# Calculate total number of images
+# Totals
 total_train = sum(train_values)
 total_val = sum(val_values)
 total_images = total_train + total_val
 
-# Display dataset statistics in the terminal
+# Print a quick table so we can check the numbers without opening the chart
 print("\nDataset Distribution")
 print("-" * 75)
 
@@ -111,7 +109,7 @@ print(f"Total Validation Images: {total_val}")
 print(f"Total Dataset Images:    {total_images}")
 print(f"Total Classes:           {len(classes)}")
 
-# Calculate train and validation percentages
+# What share of the data each split holds
 if total_images > 0:
     train_percentage = (total_train / total_images) * 100
     val_percentage = (total_val / total_images) * 100
@@ -119,14 +117,14 @@ if total_images > 0:
     print(f"Training Percentage:     {train_percentage:.2f}%")
     print(f"Validation Percentage:   {val_percentage:.2f}%")
 
-# Create positions for the grouped bar chart
+# Train and val bars sit side by side for each class
 x_positions = list(range(len(classes)))
 bar_width = 0.4
 
-# Create the dataset distribution chart
+# Wide figure, since there are 14 class names along the bottom
 plt.figure(figsize=(15, 8))
 
-# Plot training image counts
+# Train bars
 plt.bar(
     [
         x - bar_width / 2
@@ -137,7 +135,7 @@ plt.bar(
     label="Training"
 )
 
-# Plot validation image counts
+# Val bars
 plt.bar(
     [
         x + bar_width / 2
@@ -148,7 +146,7 @@ plt.bar(
     label="Validation"
 )
 
-# Add chart title and axis labels
+# Title and axis labels
 plt.title(
     "Plant Disease Dataset Distribution",
     fontsize=16
@@ -164,7 +162,7 @@ plt.ylabel(
     fontsize=12
 )
 
-# Display class names on the x-axis
+# Class names are long, so tilt them
 plt.xticks(
     x_positions,
     classes,
@@ -172,19 +170,19 @@ plt.xticks(
     ha="right"
 )
 
-# Display chart legend
+# Legend so it's clear which bar is which
 plt.legend()
 
-# Add horizontal grid lines for readability
+# Light horizontal lines make the counts easier to read off
 plt.grid(
     axis="y",
     alpha=0.3
 )
 
-# Prevent labels from being cut off
+# Otherwise the tilted labels get cut off
 plt.tight_layout()
 
-# Save the chart inside the evaluation folder
+# Save it, then show it
 output_path = os.path.join(
     output_dir,
     "dataset_distribution.png"
@@ -196,7 +194,6 @@ plt.savefig(
     bbox_inches="tight"
 )
 
-# Display the chart
 plt.show()
 
 print(

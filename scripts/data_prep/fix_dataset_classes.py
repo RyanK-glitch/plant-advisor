@@ -1,13 +1,13 @@
 import os
 import shutil
 
-# Dataset folders
+# The splits we tidy up
 dataset_splits = [
     "data/processed/train",
     "data/processed/val"
 ]
 
-# Map duplicate folders into the final 14 classes
+# Different sources name the same disease differently. Each old folder name maps to one of the 14 final classes.
 class_mapping = {
     "corn_corn___common_rust": "maize_common_rust",
     "corn_maize_common_rust": "maize_common_rust",
@@ -37,21 +37,21 @@ class_mapping = {
 
 
 def merge_classes(split_path):
-    # Merge duplicate folders into the correct class
+    # Fold each duplicate folder into the class it really belongs to
     for old_class, new_class in class_mapping.items():
         old_path = os.path.join(split_path, old_class)
         new_path = os.path.join(split_path, new_class)
 
-        # Skip folders that do not exist
+        # Not every split has every old folder, so skip the missing ones
         if not os.path.exists(old_path):
             continue
 
-        # Create the final class folder
+        # Make sure the target class folder is there
         os.makedirs(new_path, exist_ok=True)
 
         print(f"🔄 {old_class} -> {new_class}")
 
-        # Move images into the final class folder
+        # Move the images across
         for file_name in os.listdir(old_path):
             source = os.path.join(old_path, file_name)
 
@@ -60,7 +60,7 @@ def merge_classes(split_path):
 
             destination = os.path.join(new_path, file_name)
 
-            # Prevent duplicate filenames from being overwritten
+            # Two sources can use the same file name, so rename instead of overwriting
             if os.path.exists(destination):
                 name, ext = os.path.splitext(file_name)
                 counter = 1
@@ -74,12 +74,12 @@ def merge_classes(split_path):
 
             shutil.move(source, destination)
 
-        # Remove old duplicate folder
+        # The old folder is empty now, so get rid of it
         shutil.rmtree(old_path)
 
 
 def show_classes(split_path):
-    # Display final dataset classes
+    # Print what's left so we can check there are exactly 14
     classes = sorted([
         name for name in os.listdir(split_path)
         if os.path.isdir(os.path.join(split_path, name))
@@ -95,14 +95,14 @@ def show_classes(split_path):
 
 print("🌿 Fixing dataset classes...")
 
-# Process train and validation datasets
+# Do both train and val
 for split_path in dataset_splits:
     if os.path.exists(split_path):
         merge_classes(split_path)
     else:
         print(f"❌ Folder not found: {split_path}")
 
-# Show final classes
+# And print the final class list for each
 for split_path in dataset_splits:
     if os.path.exists(split_path):
         show_classes(split_path)

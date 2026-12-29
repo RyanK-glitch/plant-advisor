@@ -1,16 +1,16 @@
-"""Build the 3D leaf used by the interface, entirely from code (no third-party assets).
+"""Builds the 3D leaf for the interface entirely in code, so there are no third-party assets.
 
 Run with Blender 4.2+ (tested on 5.2):
     blender -b -P scripts/assets/build_leaf.py
 
-Writes, next to each other in static/3d/:
+It writes these three files side by side in static/3d/:
     leaf.blend     editable source (open in Blender; the texture is packed inside)
     leaf.glb       web model: blade + stem, a painted texture, and a looping "Sway" animation
                    (shape keys "Curl" and "Flutter")
     leaf.webp      transparent still render, shown when WebGL or motion is off
 
-The texture is painted procedurally: leaf-green gradient, midrib and side veins, and a few
-rust-coloured lesions with yellow halos, since the app is about diseased leaves.
+The texture is painted in code too: a green gradient, the midrib and side veins, and a few
+rust-coloured lesions with yellow halos, since the whole app is about sick leaves.
 """
 import math
 import sys
@@ -24,9 +24,9 @@ OUT = Path(__file__).resolve().parents[2] / "static" / "3d"
 OUT.mkdir(parents=True, exist_ok=True)
 
 LENGTH = 2.0                  # blade length (Blender units), base at y = 0, tip at y = LENGTH
-NU, NV = 44, 17               # grid resolution along / across the blade (NV odd so the midrib is a row)
+NU, NV = 44, 17               # grid points along / across the blade (NV is odd so the midrib falls on a row)
 TEX = 512                     # texture size in pixels
-FPS, LOOP = 30, 150           # Sway animation: 5 s loop
+FPS, LOOP = 30, 150           # the Sway animation loops every 5 s
 LESIONS = [                   # (u along blade, v across blade -1..1, radius in uv units)
     (0.32, 0.45, 0.035), (0.41, 0.62, 0.025), (0.48, -0.38, 0.03), (0.56, 0.30, 0.022),
     (0.63, -0.58, 0.026), (0.70, 0.52, 0.02), (0.38, -0.66, 0.02), (0.77, -0.25, 0.018),
@@ -34,7 +34,7 @@ LESIONS = [                   # (u along blade, v across blade -1..1, radius in 
 
 
 def half_width(u):
-    # Ovate-lanceolate outline: widest at ~35 % of the length, pointed tip, rounded base
+    # A classic leaf shape: widest about a third of the way up, pointed at the tip, rounded at the base
     return 0.44 * math.sin(math.pi * u ** 0.72) ** 0.85 * (1.0 - 0.18 * u)
 
 
@@ -77,7 +77,7 @@ def build_blade():
     bm.to_mesh(mesh)
     bm.free()
 
-    # Shape keys: Basis, Curl, Flutter (same vertex order as built above)
+    # Shape keys Basis, Curl and Flutter, with vertices in the same order as the mesh above
     obj.shape_key_add(name="Basis")
     for name, kwargs in (("Curl", {"curl": 1.0}), ("Flutter", {"flutter": 1.0})):
         key = obj.shape_key_add(name=name)
@@ -91,7 +91,7 @@ def build_blade():
 
 
 def paint_texture():
-    # Texture space: x = u (base -> tip), y = (v + 1) / 2 (one margin -> the other)
+    # In the texture, x runs base -> tip (u) and y runs from one edge to the other ((v + 1) / 2)
     u, t = np.meshgrid(np.linspace(0, 1, TEX), np.linspace(0, 1, TEX))
     v = t * 2 - 1
     dark, light = np.array([0.09, 0.33, 0.14]), np.array([0.30, 0.58, 0.22])
@@ -108,7 +108,7 @@ def paint_texture():
     rust, halo = np.array([0.52, 0.27, 0.09]), np.array([0.80, 0.72, 0.25])
     for cu, cv, r in LESIONS:
         ct = (cv + 1) / 2
-        d = np.sqrt(((u - cu) * 1.0) ** 2 + ((t - ct) * 0.55) ** 2)   # stretch: blade is longer than wide
+        d = np.sqrt(((u - cu) * 1.0) ** 2 + ((t - ct) * 0.55) ** 2)   # squash, because the blade is longer than it is wide
         halo_mask = np.clip(1 - (d - r) / (r * 1.4), 0, 1) ** 2 * (d > r * 0.6)
         core_mask = np.clip(1 - d / r, 0, 1) ** 0.6
         rgb = rgb * (1 - 0.6 * halo_mask[..., None]) + halo * 0.6 * halo_mask[..., None]
@@ -155,7 +155,7 @@ def build_stem():
     mat.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.20, 0.42, 0.14, 1)
     mat.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = 0.6
     obj.data.materials.append(mat)
-    # Convert to mesh so the glTF export is plain geometry
+    # The stem is a curve; turn it into a mesh so the glTF export is just plain geometry
     bpy.context.view_layer.objects.active = obj
     obj.select_set(True)
     bpy.ops.object.convert(target="MESH")
@@ -175,7 +175,7 @@ def animate(blade):
         frame = round(LOOP * k / steps)
         phase = 2 * math.pi * k / steps
         curl.value = 0.35 + 0.35 * math.sin(phase)
-        flutter.value = 0.5 + 0.5 * math.sin(2 * phase + 0.6)   # twice as fast, offset
+        flutter.value = 0.5 + 0.5 * math.sin(2 * phase + 0.6)   # twice as fast and a little out of step
         curl.keyframe_insert("value", frame=frame)
         flutter.keyframe_insert("value", frame=frame)
     if keys.animation_data and keys.animation_data.action:
@@ -223,7 +223,7 @@ def render_still(path):
 
 def main():
     clear_scene()
-    bpy.context.preferences.filepaths.save_version = 0   # no leaf.blend1 backups
+    bpy.context.preferences.filepaths.save_version = 0   # stop Blender leaving leaf.blend1 backups around
     blade = build_blade()
     blade.data.materials.append(leaf_material(paint_texture()))
     stem = build_stem()

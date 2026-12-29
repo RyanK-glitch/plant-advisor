@@ -1,4 +1,4 @@
-"""Cross-dataset field test: how the model does on photos from a different source.
+"""Cross-dataset field test: how well does the model cope with photos from somewhere else entirely?
 
 Steps
     1. Remove near-duplicates: any field image whose perceptual hash (pHash, 64-bit) is within
@@ -47,7 +47,7 @@ def phash_table(paths):
         try:
             with Image.open(path) as image:
                 rows.append({"path": str(path), "phash": str(imagehash.phash(image.convert("RGB")))})
-        except Exception as error:  # unreadable file: keep it out of the comparison
+        except Exception as error:  # can't read it, so leave it out of the comparison
             print(f"  could not hash {path}: {error}")
         if i % 500 == 0:
             print(f"  hashed {i}/{len(paths)}", end="\r", flush=True)
@@ -175,12 +175,12 @@ def main():
             fig.savefig(out / "confusion_matrix.png", dpi=200)
             plt.close(fig)
 
-    # Calibration on field images (does temperature scaling still hold under shift?)
+    # Calibration on field photos. Does temperature scaling still work once the data shifts?
     summary["ece_raw"] = calibration_metrics(softmax(logits), labels)["ece"]
     summary["ece_temperature_scaled"] = calibration_metrics(probs, labels)["ece"]
     summary["mean_confidence"] = float(probs.max(axis=1).mean())
 
-    # In-domain comparison on the same classes
+    # The in-domain test score on the same classes, for comparison
     test = np.load(CACHE / f"{args.in_domain}.npz")
     idx = [keys.index(c) for c in present]
     mask = np.isin(test["labels"], idx)
@@ -190,7 +190,7 @@ def main():
         summary["drop_accuracy_points"] = 100 * (summary["in_domain_test_same_classes"]["accuracy"]
                                                  - summary["auto-detect"]["accuracy"])
 
-    # What the reliability gate does to field photos
+    # And what the reliability gate makes of field photos
     if "knn_threshold" in config and DEFAULT_BANK.is_file():
         knn = KNNScorer(np.load(DEFAULT_BANK), k=int(config.get("knn_k", 10)))
         unknown = knn.score(features) < float(config["knn_threshold"])

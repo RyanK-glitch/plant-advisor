@@ -1,7 +1,7 @@
-"""Indicative weather-based disease risk and spray timing from the free Open-Meteo forecast.
+"""A rough, weather-based disease risk and spray timing, worked out from the free Open-Meteo forecast.
 
-This is a prototype, not a validated disease forecast. Weather only changes the risk level
-and spray-timing advice; it never changes the verified chemical, dose or rule status.
+Treat it as a prototype, not a validated disease forecast. Weather can change the risk level and
+when to spray, but never the verified chemical, the dose or the rule status.
 """
 import math
 from datetime import datetime, timedelta
@@ -14,12 +14,13 @@ FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
 TIMEZONE = "Asia/Kolkata"
 FORECAST_DAYS = 4
 
-# Hours at or above this humidity, or with rain, are treated as leaf wetness
+# Any hour this humid or wetter, or with rain, counts as the leaf being wet
 WET_RH = 90
 
-# Temperature range (°C) and wet hours in one day that favour infection. Based on the
-# favouring conditions in the knowledge base and commonly cited infection criteria;
-# re-check them against ICAR guidance before relying on them.
+# For each disease: the temperature range (°C) and the number of wet hours in a day that favour
+# infection, plus a short description. They're taken from the favouring conditions in the
+# knowledge base and from widely cited infection criteria. Check them against ICAR guidance
+# before anyone relies on them.
 DISEASE_WEATHER = {
     "maize_common_rust": (15, 25, 6, "cool, humid weather with long leaf wetness"),
     "maize_gray_leaf_spot": (22, 30, 11, "warm, humid weather with very long leaf wetness"),
@@ -32,15 +33,15 @@ DISEASE_WEATHER = {
     "wheat_yellow_rust": (5, 15, 6, "cool, moist weather with dew or fog"),
 }
 
-# Potato late blight uses the Hutton criteria (Dancey et al., 2017): a day with a minimum
-# temperature of at least 10 °C and at least 6 hours of humidity >= 90 %. The Hutton
-# criteria were developed in the UK, so a mean-temperature ceiling is added for the warm
-# Indian plains, where late blight slows down above about 25 °C (project adaptation)
+# Potato late blight uses the Hutton criteria (Dancey et al., 2017): a day where it never drops
+# below 10 °C and there are at least 6 hours at 90 % humidity or more. Hutton was worked out for
+# the UK, so we added a ceiling on the daily mean for the hot Indian plains, where late blight
+# slows down above roughly 25 °C. That ceiling is our own tweak, not part of Hutton.
 HUTTON_MIN_TEMP = 10
 HUTTON_WET_HOURS = 6
 LATE_BLIGHT_MAX_MEAN_TEMP = 25
 
-# Spray-window limits
+# What a slot has to meet to count as a spray window
 MAX_WIND_KMH = 15
 MAX_TEMP = 35
 DRY_HOURS_AFTER = 6
@@ -49,7 +50,7 @@ MAX_RAIN_PROBABILITY = 40
 
 
 def geocode(name):
-    # Indian places matching the typed name, best match first
+    # Places in India matching what the farmer typed, best match first
     response = requests.get(GEOCODE_URL, params={
         "name": name, "count": 10, "countryCode": "IN", "language": "en"
     }, timeout=10)
@@ -104,7 +105,7 @@ def _is_wet(hour):
 
 
 def disease_risk(disease_key, hours):
-    """Low / Moderate / High risk for one disease over the forecast, or None if unsupported."""
+    """Low, Moderate or High risk for one disease over the forecast, or None if we have no weather rule for it."""
     days = _by_day(hours)
 
     if disease_key == "potato_late_blight":
@@ -154,7 +155,7 @@ def disease_risk(disease_key, hours):
 
 
 def spray_window(hours, now=None, horizon_hours=48):
-    """First daytime slot of at least two hours that is calm, not too hot and dry afterwards."""
+    """The first daytime slot, two hours or longer, that's calm, not too hot and stays dry afterwards."""
     now = now or datetime.now(ZoneInfo(TIMEZONE)).replace(tzinfo=None, minute=0, second=0, microsecond=0)
     upcoming = [h for h in hours if now <= h["time"] < now + timedelta(hours=horizon_hours)]
 
@@ -193,7 +194,7 @@ def spray_window(hours, now=None, horizon_hours=48):
 
 
 def summary_for_prompt(place, risks, spray):
-    # Short plain-text summary that Gemini may use for timing only
+    # A short plain-text summary for Gemini. It's only allowed to use this for timing.
     lines = [f"Location: {place}"]
     for risk in risks:
         lines.append(f"{risk['disease_key']}: {risk['level']} weather risk. {risk['reason']}")

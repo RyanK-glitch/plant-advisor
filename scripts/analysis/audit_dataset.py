@@ -20,7 +20,7 @@ def audit_dataset():
         for cls in classes:
             cls_path = os.path.join(split_dir, cls)
             if os.path.isdir(cls_path):
-                # Count valid image extensions
+                # Only count actual image files
                 images = [f for f in os.listdir(cls_path) if f.lower().endswith(('.png', '.jpg', '.jpeg'))]
                 count = len(images)
                 data.append({
@@ -35,7 +35,7 @@ def audit_dataset():
         
     df = pd.DataFrame(data)
     
-    # Print clean text table summary
+    # Quick table in the terminal first
     print("\n📊 ========================================")
     print("         DATASET AUDIT SUMMARY          ")
     print("========================================")
@@ -46,7 +46,7 @@ def audit_dataset():
     print(f"Grand Total Dataset Size: {df['Count'].sum()}")
     print("========================================\n")
     
-    # Generate publication-quality chart for dissertation
+    # Then the bar chart that goes in the dissertation
     print("📈 Generating high-resolution distribution chart...")
     plt.figure(figsize=(14, 7))
     sns.set_theme(style="whitegrid")
@@ -66,7 +66,7 @@ def audit_dataset():
     plt.legend(title="Dataset Split")
     plt.tight_layout()
     
-    # Save as high-DPI image for dissertation report
+    # Saved at high DPI so it stays sharp in the printed report
     output_filename = "reports/figures/dataset_audit_distribution.png"
     plt.savefig(output_filename, dpi=300, bbox_inches='tight')
     print(f"💾 Success! Saved chart as '{output_filename}' in your project root folder.")

@@ -1,5 +1,5 @@
-/* Dark-mode values for the design tokens in style.css. Declarations only:
-   src/ui_components.load_css() wraps them in the right selector. */
+/* The dark-mode versions of the design tokens in style.css. There are no selectors here on
+   purpose: src/ui_components.load_css() wraps these in the right one. */
 --leaf-900: #d4ecdb;
 --leaf-700: #8fdca0;
 --leaf-600: #4caf50;

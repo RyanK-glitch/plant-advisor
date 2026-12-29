@@ -1,8 +1,9 @@
-"""Summarise farmers' "Was this correct?" answers and export the shared photos for retraining.
+"""Sums up farmers' "Was this correct?" answers and pulls out the shared photos for retraining.
 
-Writes reports/tables/feedback_summary.csv (field accuracy per predicted class) and copies every
-shared photo with a known true class into data/feedback_dataset/<class>/, the same folder layout
-as data/processed. Review the photos by hand before adding them to the training data.
+It writes reports/tables/feedback_summary.csv (how accurate we were in the field, per predicted
+class), and copies every shared photo whose true class we know into data/feedback_dataset/<class>/,
+laid out just like data/processed. Look through the photos yourself before any of them go into
+the training data.
 
     python scripts/analysis/export_feedback.py
 """
@@ -20,7 +21,8 @@ REPORT_PATH = Path("reports/tables/feedback_summary.csv")
 
 
 def true_class(record):
-    # Correct answers confirm the prediction; wrong answers name the real class unless unknown
+    # "Correct" means the prediction was the true class. "Wrong" tells us the real class, unless
+    # the farmer didn't know it either.
     if record["verdict"] == CORRECT:
         return record["predicted_key"]
     if record["verdict"] == WRONG and record["correct_key"] not in (None, "other"):

@@ -1,7 +1,7 @@
-"""Run the classifier over an image folder and cache raw logits, 1280-d features and labels.
+"""Runs the classifier over a folder of images and caches the raw logits, 1280-d features and labels.
 
-Every reliability script (calibration, abstention, OOD, field test) reads these .npz caches,
-so the slow model pass happens once per image set.
+All the reliability scripts (calibration, abstention, OOD, field test) read from these .npz
+caches, so the slow pass through the model only has to happen once per image set.
 
 Folder layouts:
     labelled   - one sub-folder per class, e.g. data/processed/test/maize_common_rust/*.jpg
@@ -119,7 +119,8 @@ def main():
         results = model.predict(paths[start:start + args.batch], imgsz=imgsz, verbose=False,
                                 device=args.device)
         logits, feats = capture.pop()
-        # Sanity check: softmax of the captured logits must equal Ultralytics' own probabilities
+        # Quick sanity check: softmax over the logits we captured should give exactly
+        # Ultralytics' own probabilities. If not, the hook is on the wrong layer.
         ul_probs = np.stack([r.probs.data.float().cpu().numpy() for r in results])
         max_gap = max(max_gap, float(np.abs(softmax(logits) - ul_probs).max()))
         all_logits.append(logits)

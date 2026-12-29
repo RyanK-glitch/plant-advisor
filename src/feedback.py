@@ -1,9 +1,10 @@
-"""Stores farmers' "Was this correct?" answers so field photos can be reviewed and used for retraining.
+"""Saves farmers' answers to "Was this correct?" so we can go through the field photos and
+use them for retraining.
 
-Records go to a local SQLite database. Photos are kept only when the farmer agrees, are resized
-and are saved without EXIF metadata, so phone GPS coordinates are never stored. The data folder
-is gitignored; on Streamlit Community Cloud the disk is reset on every restart, so copy the
-database out regularly or point FEEDBACK_DIR at persistent storage.
+Answers go into a local SQLite database. A photo is only kept if the farmer says yes, and it's
+shrunk and saved without its EXIF data, so the GPS position from their phone is never stored.
+The data folder is gitignored. Streamlit Community Cloud wipes its disk on every restart, so
+either copy the database out regularly or point FEEDBACK_DIR somewhere that lasts.
 """
 import hashlib
 import io
@@ -45,7 +46,7 @@ CREATE TABLE IF NOT EXISTS feedback (
 
 
 def image_digest(image):
-    # Same photo -> same digest, so repeated submissions can be spotted
+    # The same photo always gives the same digest, which lets us spot one sent in more than once
     return hashlib.sha256(image.tobytes()).hexdigest()
 
 
@@ -60,7 +61,7 @@ def _save_photo(image, directory, record_id):
     photo = image.convert("RGB")
     photo.thumbnail((MAX_PHOTO_SIDE, MAX_PHOTO_SIDE))
 
-    # Re-encoding without the exif argument drops all metadata, including GPS
+    # Saving without passing exif throws away all the metadata, GPS included
     buffer = io.BytesIO()
     photo.save(buffer, format="JPEG", quality=90)
 
@@ -74,7 +75,7 @@ def _save_photo(image, directory, record_id):
 def save_feedback(*, verdict, prediction, image=None, share_photo=False, correct_key=None,
                   comment="", selected_crop=None, place=None, report_language=None,
                   model_name=None, directory=FEEDBACK_DIR):
-    """Stores one answer and returns its id. prediction holds label, disease_key and confidence."""
+    """Saves one answer and returns its id. prediction needs label, disease_key and confidence."""
     if verdict not in VERDICTS:
         raise ValueError(f"Unknown verdict: {verdict}")
 
@@ -110,7 +111,7 @@ def save_feedback(*, verdict, prediction, image=None, share_photo=False, correct
 
 
 def load_feedback(directory=FEEDBACK_DIR):
-    """All answers as a list of dicts, newest first."""
+    """Every saved answer as a list of dicts, newest first."""
     path = Path(directory) / "feedback.db"
     if not path.is_file():
         return []

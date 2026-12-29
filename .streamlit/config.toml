@@ -1,8 +1,8 @@
 [theme]
 font = "sans serif"
 
-# Light and dark are both defined, so Streamlit's Settings menu offers Light / Dark / System.
-# Dark is made the default on a visitor's first visit by assets/motion.js.
+# Both a light and a dark theme are defined, so Streamlit's Settings menu offers Light / Dark / System.
+# assets/motion.js switches first-time visitors to dark.
 [theme.light]
 primaryColor = "#2e7d32"
 backgroundColor = "#f6f8f5"
@@ -16,5 +16,5 @@ secondaryBackgroundColor = "#13201a"
 textColor = "#e4efe7"
 
 [server]
-# Serves static/ at /app/static/ (the 3D leaf model and its still image)
+# Makes static/ available at /app/static/, which is where the 3D leaf and its still image come from
 enableStaticServing = true

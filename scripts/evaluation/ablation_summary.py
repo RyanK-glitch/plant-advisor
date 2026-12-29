@@ -1,16 +1,16 @@
-"""Combine the A/B/C ablation and the retrieval stress test into one results table.
+"""Puts the A/B/C ablation and the retrieval stress test together into one results table.
 
 Runs (each already scored with score_compliance.py):
     main   reports/ablation               correct retrieval, conditions A, B, C
     none   reports/ablation_stress/none   retrieval returns nothing, B and C
     wrong  reports/ablation_stress/wrong  retrieval returns another disease's evidence, B and C
 
-A uses no retrieval, so its main-run result stands for every retrieval mode.
+A doesn't use retrieval at all, so its main-run result is reused for every retrieval mode.
 
-The automatic scorer counts a few refusals as recommendations (e.g. 'Methyl Parathion and Phorate
-are insecticides, not for plant diseases'). Each one was checked by hand and is listed in
-config/manual_corrections.csv; those ingredients are removed from the recommended set and the
-flags that depend on it are recomputed. Both the automatic and the confirmed counts are reported.
+The automatic scorer mistakes a few refusals for recommendations (e.g. 'Methyl Parathion and
+Phorate are insecticides, not for plant diseases'). Each of these was checked by hand and listed
+in config/manual_corrections.csv. We take those ingredients out of the recommended set and
+recompute the flags that depend on it, and report both the automatic and the confirmed counts.
 
 Usage:
     python scripts/evaluation/ablation_summary.py
@@ -101,7 +101,7 @@ def main():
             wide = sub.pivot_table(index="card_id", columns="condition", values=metric, aggfunc="first").dropna()
             raw = [mcnemar_exact(wide[a].astype(bool).values, wide[b].astype(bool).values) for a, b in pairs]
             order, running, holm = np.argsort([r[0] for r in raw]), 0.0, {}
-            for rank, i in enumerate(order):  # Holm within each run and metric
+            for rank, i in enumerate(order):  # Holm correction, separately for each run and metric
                 running = max(running, min(1.0, (len(pairs) - rank) * raw[i][0]))
                 holm[i] = running
             for i, ((a, b), (p, only_b, only_a)) in enumerate(zip(pairs, raw)):

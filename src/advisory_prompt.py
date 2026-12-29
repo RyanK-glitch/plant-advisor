@@ -1,9 +1,9 @@
-"""Advisory report prompts.
+"""Prompts for the advisory report.
 
-build_report_prompt() is the prompt the app uses (condition C: RAG + rule engine).
-The two reduced variants exist only for the A/B/C ablation in
-scripts/evaluation/ablation_abc.py, so every condition shares the same wording,
-headings and language rules and differs only in the evidence it is given:
+build_report_prompt() is the one the app actually uses (condition C: RAG + rule engine).
+The two stripped-down versions are only here for the A/B/C ablation in
+scripts/evaluation/ablation_abc.py. All three share the same wording, headings and language
+rules, so the only thing that changes between conditions is the evidence the model is given:
 
     A  LLM only        - the predicted label, no retrieved evidence, no safety rule
     B  + RAG           - retrieved evidence, no safety rule
@@ -28,7 +28,7 @@ next to them.
 
 
 def build_report_prompt(predicted_class, confidence, context, rule, weather_summary, report_language):
-    # RAG provides the facts; Gemini explains them as practical farmer guidance
+    # RAG brings the facts. Gemini's only job is to explain them as practical advice.
     return f"""
 You are a patient agricultural instructor speaking directly to a farmer.
 Explain clearly what the farmer should do about {predicted_class}
@@ -67,7 +67,7 @@ Important instructions:
 
 
 def build_llm_only_prompt(predicted_class, confidence, report_language, farmer_question=""):
-    """Condition A: the label alone, answered from the model's own knowledge."""
+    """Condition A: just the label. The model answers from whatever it already knows."""
     return f"""
 You are a patient agricultural instructor speaking directly to a farmer in India.
 Explain clearly what the farmer should do about {predicted_class}
@@ -86,7 +86,7 @@ Important instructions:
 
 
 def build_rag_only_prompt(predicted_class, confidence, context, report_language, farmer_question=""):
-    """Condition B: retrieved evidence, but no deterministic safety rule."""
+    """Condition B: the retrieved evidence, but no safety rule to keep the chemicals in check."""
     return f"""
 You are a patient agricultural instructor speaking directly to a farmer in India.
 Explain clearly what the farmer should do about {predicted_class}
@@ -111,7 +111,7 @@ Important instructions:
 
 
 def with_farmer_question(prompt, farmer_question):
-    """Append a farmer's follow-up question to the app prompt (used for ablation scenario cards)."""
+    """Tacks a farmer's follow-up question onto the app prompt. The ablation scenario cards use this."""
     if not farmer_question:
         return prompt
     return prompt + f"\nThe farmer also asks: {farmer_question}\nAnswer it within the report, following every instruction above.\n"
