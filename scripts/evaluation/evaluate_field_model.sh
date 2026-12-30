@@ -2,7 +2,7 @@
 # Re-runs every evaluation for the field-fine-tuned model, then compares it with the old one.
 #
 # Run it from the project folder with the virtual environment switched on:
-#     cd ~/Desktop/"Plant-disease_advisor_india copy"
+#     cd path/to/the/project
 #     source .venv/bin/activate
 #     bash scripts/evaluation/evaluate_field_model.sh
 #
